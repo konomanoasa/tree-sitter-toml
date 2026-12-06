@@ -59,6 +59,7 @@ a = True
         issue: (syntax_issue
           (invalid_syntax
             (invalid_value)))))))
+
 ==================
 Unfinished boolean keeps the value reason at EOF
 ==================

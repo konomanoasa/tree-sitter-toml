@@ -135,7 +135,7 @@ function parseInput(
   }
 }
 
-// The CLI exposes only the final CST, so each short prefix must be replayed.
+// Replay edit prefixes because the CLI returns only the final CST.
 function* parseHistory(source, edits, options = {}) {
   let initial = Buffer.from(source);
   let current = initial;

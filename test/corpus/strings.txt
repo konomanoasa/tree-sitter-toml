@@ -1,5 +1,29 @@
 ==================
-\xFF is a Unicode scalar escape
+Literal string keeps backslashes and quotation marks
+==================
+a = 'C:\x "y"'
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (literal_string
+            (literal_char)
+            (literal_char)
+            (literal_char)
+            (literal_char)
+            (literal_char)
+            (literal_char)
+            (literal_char)
+            (literal_char)))))))
+
+==================
+The \xFF escape denotes a Unicode scalar value
 :cst
 ==================
 a="\xFF"
@@ -26,7 +50,7 @@ a="\xFF"
 0:7 - 0:8               "\""
 
 ==================
-\uD7FF is a Unicode scalar escape
+The \uD7FF escape denotes a Unicode scalar value
 :cst
 ==================
 a="\uD7FF"
@@ -55,7 +79,7 @@ a="\uD7FF"
 0:9  - 0:10               "\""
 
 ==================
-\uE000 is a Unicode scalar escape
+The \uE000 escape denotes a Unicode scalar value
 :cst
 ==================
 a="\uE000"
@@ -84,7 +108,7 @@ a="\uE000"
 0:9  - 0:10               "\""
 
 ==================
-\U0010FFFF is a Unicode scalar escape
+The \U0010FFFF escape denotes a Unicode scalar value
 :cst
 ==================
 a="\U0010FFFF"
@@ -115,134 +139,6 @@ a="\U0010FFFF"
 0:11 - 0:12                     hexdig `F`
 0:12 - 0:13                     hexdig `F`
 0:13 - 0:14               "\""
-
-==================
-CRLF inside multiline basic string
-:cst
-==================
-a = """
-one
-two"""
----
-
-0:0 - 2:6   toml
-0:0 - 2:6     expression
-0:0 - 2:6       keyval
-0:0 - 0:1         key: key
-0:0 - 0:1           simple_key
-0:0 - 0:1             unquoted_key `a`
-0:2 - 0:3         "="
-0:4 - 2:6         value: val
-0:4 - 2:6           string
-0:4 - 2:6             ml_basic_string
-0:4 - 0:7               "\"\"\""
-0:7 - 1:0               newline
-0:7 - 0:9                 `\r\n`
-1:0 - 2:3               ml_basic_body
-1:0 - 1:1                 mlb_content
-1:0 - 1:1                   basic_char
-1:0 - 1:1                     basic_unescaped `o`
-1:1 - 1:2                 mlb_content
-1:1 - 1:2                   basic_char
-1:1 - 1:2                     basic_unescaped `n`
-1:2 - 1:3                 mlb_content
-1:2 - 1:3                   basic_char
-1:2 - 1:3                     basic_unescaped `e`
-1:3 - 2:0                 mlb_content
-1:3 - 2:0                   newline
-1:3 - 1:5                     `\r\n`
-2:0 - 2:1                 mlb_content
-2:0 - 2:1                   basic_char
-2:0 - 2:1                     basic_unescaped `t`
-2:1 - 2:2                 mlb_content
-2:1 - 2:2                   basic_char
-2:1 - 2:2                     basic_unescaped `w`
-2:2 - 2:3                 mlb_content
-2:2 - 2:3                   basic_char
-2:2 - 2:3                     basic_unescaped `o`
-2:3 - 2:6               "\"\"\""
-
-==================
-Multiline string retains an interior quote
-:cst
-==================
-a = """one"two"""
-
----
-
-0:0  - 1:0    toml
-0:0  - 0:17     expression
-0:0  - 0:17       keyval
-0:0  - 0:1          key: key
-0:0  - 0:1            simple_key
-0:0  - 0:1              unquoted_key `a`
-0:2  - 0:3          "="
-0:4  - 0:17         value: val
-0:4  - 0:17           string
-0:4  - 0:17             ml_basic_string
-0:4  - 0:7                "\"\"\""
-0:7  - 0:14               ml_basic_body
-0:7  - 0:8                  mlb_content
-0:7  - 0:8                    basic_char
-0:7  - 0:8                      basic_unescaped `o`
-0:8  - 0:9                  mlb_content
-0:8  - 0:9                    basic_char
-0:8  - 0:9                      basic_unescaped `n`
-0:9  - 0:10                 mlb_content
-0:9  - 0:10                   basic_char
-0:9  - 0:10                     basic_unescaped `e`
-0:10 - 0:11                 mlb_quotes
-0:10 - 0:11                   "\""
-0:11 - 0:12                 mlb_content
-0:11 - 0:12                   basic_char
-0:11 - 0:12                     basic_unescaped `t`
-0:12 - 0:13                 mlb_content
-0:12 - 0:13                   basic_char
-0:12 - 0:13                     basic_unescaped `w`
-0:13 - 0:14                 mlb_content
-0:13 - 0:14                   basic_char
-0:13 - 0:14                     basic_unescaped `o`
-0:14 - 0:17               "\"\"\""
-0:17 - 1:0      newline
-0:17 - 0:18       `\n`
-
-==================
-Multiline string retains an interior apostrophe
-:cst
-==================
-a = '''one'two'''
-
----
-
-0:0  - 1:0    toml
-0:0  - 0:17     expression
-0:0  - 0:17       keyval
-0:0  - 0:1          key: key
-0:0  - 0:1            simple_key
-0:0  - 0:1              unquoted_key `a`
-0:2  - 0:3          "="
-0:4  - 0:17         value: val
-0:4  - 0:17           string
-0:4  - 0:17             ml_literal_string
-0:4  - 0:7                "'''"
-0:7  - 0:14               ml_literal_body
-0:7  - 0:8                  mll_content
-0:7  - 0:8                    literal_char `o`
-0:8  - 0:9                  mll_content
-0:8  - 0:9                    literal_char `n`
-0:9  - 0:10                 mll_content
-0:9  - 0:10                   literal_char `e`
-0:10 - 0:11                 mll_quotes
-0:10 - 0:11                   "'"
-0:11 - 0:12                 mll_content
-0:11 - 0:12                   literal_char `t`
-0:12 - 0:13                 mll_content
-0:12 - 0:13                   literal_char `w`
-0:13 - 0:14                 mll_content
-0:13 - 0:14                   literal_char `o`
-0:14 - 0:17               "'''"
-0:17 - 1:0      newline
-0:17 - 0:18       `\n`
 
 ==================
 Basic string with Unicode, tab, and every escape form
@@ -321,510 +217,6 @@ a = "日本🌿	\b\t\n\f\r\e\"\\\x00\xFF\u0041\U0001F33F"
                   (hexdig))))))))))
 
 ==================
-Empty strings of each kind
-==================
-a = ""
-b = ''
-c = """"""
-d = ''''''
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (basic_string)))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (literal_string)))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (ml_basic_string)))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (ml_literal_string))))))
-
-==================
-Literal string keeps backslashes and quotation marks
-==================
-a = 'C:\x "y"'
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (literal_string
-            (literal_char)
-            (literal_char)
-            (literal_char)
-            (literal_char)
-            (literal_char)
-            (literal_char)
-            (literal_char)
-            (literal_char)))))))
-
-==================
-Multiline basic string trims only the newline after the opening delimiter
-==================
-a = """
-
-one "two" ""three"""""
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (ml_basic_string
-            (newline)
-            (ml_basic_body
-              (mlb_content
-                (newline))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_quotes)
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_quotes)
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_quotes)
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_quotes))))))))
-
-==================
-Multiline basic string line continuations
-==================
-a = """one \
- 	
-  two\
-"""
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (ml_basic_string
-            (ml_basic_body
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (mlb_escaped_nl
-                  (newline)
-                  (newline)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (mlb_escaped_nl
-                  (newline))))))))))
-
-==================
-Multiline literal string with interior apostrophes and four closing apostrophes
-==================
-a = '''
-one ''two''''
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (ml_literal_string
-            (newline)
-            (ml_literal_body
-              (mll_content
-                (literal_char))
-              (mll_content
-                (literal_char))
-              (mll_content
-                (literal_char))
-              (mll_content
-                (literal_char))
-              (mll_quotes)
-              (mll_content
-                (literal_char))
-              (mll_content
-                (literal_char))
-              (mll_content
-                (literal_char))
-              (mll_quotes))))))))
-
-==================
-Equals signs inside strings and quoted keys
-==================
-"=" = "x=y"
-'=' = '='
-a = """=
-="""
-b = '''='''
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (quoted_key
-            (basic_string
-              (basic_char
-                (basic_unescaped))))))
-      value: (val
-        (string
-          (basic_string
-            (basic_char
-              (basic_unescaped))
-            (basic_char
-              (basic_unescaped))
-            (basic_char
-              (basic_unescaped)))))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (quoted_key
-            (literal_string
-              (literal_char)))))
-      value: (val
-        (string
-          (literal_string
-            (literal_char))))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (ml_basic_string
-            (ml_basic_body
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (newline))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))))))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (ml_literal_string
-            (ml_literal_body
-              (mll_content
-                (literal_char)))))))))
-
-==================
-Line continuation and equals sign after two content quotes
-==================
-a = """""\
-"""
-b = '''''='''
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (ml_basic_string
-            (ml_basic_body
-              (mlb_quotes)
-              (mlb_content
-                (mlb_escaped_nl
-                  (newline)))))))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (ml_literal_string
-            (ml_literal_body
-              (mll_quotes)
-              (mll_content
-                (literal_char)))))))))
-==================
-bare carriage return in multiline basic string
-:cst
-==================
-a = """onetwo"""
----
-
-0:0  - 0:17   toml
-0:0  - 0:17     expression
-0:0  - 0:17       keyval
-0:0  - 0:1          key: key
-0:0  - 0:1            simple_key
-0:0  - 0:1              unquoted_key `a`
-0:2  - 0:3          "="
-0:4  - 0:17         value: val
-0:4  - 0:17           string
-0:4  - 0:17             ml_basic_string
-0:4  - 0:7                "\"\"\""
-0:7  - 0:14               ml_basic_body
-0:7  - 0:8                  mlb_content
-0:7  - 0:8                    basic_char
-0:7  - 0:8                      basic_unescaped `o`
-0:8  - 0:9                  mlb_content
-0:8  - 0:9                    basic_char
-0:8  - 0:9                      basic_unescaped `n`
-0:9  - 0:10                 mlb_content
-0:9  - 0:10                   basic_char
-0:9  - 0:10                     basic_unescaped `e`
-0:10 - 0:11                 issue: syntax_issue
-0:10 - 0:11                   invalid_syntax
-0:10 - 0:11                     invalid_line_ending `\r`
-0:11 - 0:12                 mlb_content
-0:11 - 0:12                   basic_char
-0:11 - 0:12                     basic_unescaped `t`
-0:12 - 0:13                 mlb_content
-0:12 - 0:13                   basic_char
-0:12 - 0:13                     basic_unescaped `w`
-0:13 - 0:14                 mlb_content
-0:13 - 0:14                   basic_char
-0:13 - 0:14                     basic_unescaped `o`
-0:14 - 0:17               "\"\"\""
-
-==================
-bare carriage return in multiline literal string
-:cst
-==================
-a = '''onetwo'''
----
-
-0:0  - 0:17   toml
-0:0  - 0:17     expression
-0:0  - 0:17       keyval
-0:0  - 0:1          key: key
-0:0  - 0:1            simple_key
-0:0  - 0:1              unquoted_key `a`
-0:2  - 0:3          "="
-0:4  - 0:17         value: val
-0:4  - 0:17           string
-0:4  - 0:17             ml_literal_string
-0:4  - 0:7                "'''"
-0:7  - 0:14               ml_literal_body
-0:7  - 0:8                  mll_content
-0:7  - 0:8                    literal_char `o`
-0:8  - 0:9                  mll_content
-0:8  - 0:9                    literal_char `n`
-0:9  - 0:10                 mll_content
-0:9  - 0:10                   literal_char `e`
-0:10 - 0:11                 issue: syntax_issue
-0:10 - 0:11                   invalid_syntax
-0:10 - 0:11                     invalid_line_ending `\r`
-0:11 - 0:12                 mll_content
-0:11 - 0:12                   literal_char `t`
-0:12 - 0:13                 mll_content
-0:12 - 0:13                   literal_char `w`
-0:13 - 0:14                 mll_content
-0:13 - 0:14                   literal_char `o`
-0:14 - 0:17               "'''"
-
-==================
-control character in basic string
-:cst
-==================
-a = ""
----
-
-0:0 - 0:7   toml
-0:0 - 0:7     expression
-0:0 - 0:7       keyval
-0:0 - 0:1         key: key
-0:0 - 0:1           simple_key
-0:0 - 0:1             unquoted_key `a`
-0:2 - 0:3         "="
-0:4 - 0:7         value: val
-0:4 - 0:7           string
-0:4 - 0:7             basic_string
-0:4 - 0:5               "\""
-0:5 - 0:6               issue: syntax_issue
-0:5 - 0:6                 invalid_syntax
-0:5 - 0:6                   invalid_character ``
-0:6 - 0:7               "\""
-
-==================
-delete character in literal string
-:cst
-==================
-a = ''
----
-
-0:0 - 0:7   toml
-0:0 - 0:7     expression
-0:0 - 0:7       keyval
-0:0 - 0:1         key: key
-0:0 - 0:1           simple_key
-0:0 - 0:1             unquoted_key `a`
-0:2 - 0:3         "="
-0:4 - 0:7         value: val
-0:4 - 0:7           string
-0:4 - 0:7             literal_string
-0:4 - 0:5               "'"
-0:5 - 0:6               issue: syntax_issue
-0:5 - 0:6                 invalid_syntax
-0:5 - 0:6                   invalid_character ``
-0:6 - 0:7               "'"
-
-==================
-stray delimiter after a multiline basic string
-:cst
-==================
-a = """x""" """
----
-
-0:0  - 0:15   toml
-0:0  - 0:15     expression
-0:0  - 0:11       keyval
-0:0  - 0:1          key: key
-0:0  - 0:1            simple_key
-0:0  - 0:1              unquoted_key `a`
-0:2  - 0:3          "="
-0:4  - 0:11         value: val
-0:4  - 0:11           string
-0:4  - 0:11             ml_basic_string
-0:4  - 0:7                "\"\"\""
-0:7  - 0:8                ml_basic_body
-0:7  - 0:8                  mlb_content
-0:7  - 0:8                    basic_char
-0:7  - 0:8                      basic_unescaped `x`
-0:8  - 0:11               "\"\"\""
-0:12 - 0:15       issue: syntax_issue
-0:12 - 0:15         invalid_syntax
-0:12 - 0:15           invalid_character `\"\"\"`
-
-==================
-stray delimiter after a multiline literal string
-:cst
-==================
-a = '''x''', '''
----
-
-0:0  - 0:16   toml
-0:0  - 0:16     expression
-0:0  - 0:11       keyval
-0:0  - 0:1          key: key
-0:0  - 0:1            simple_key
-0:0  - 0:1              unquoted_key `a`
-0:2  - 0:3          "="
-0:4  - 0:11         value: val
-0:4  - 0:11           string
-0:4  - 0:11             ml_literal_string
-0:4  - 0:7                "'''"
-0:7  - 0:8                ml_literal_body
-0:7  - 0:8                  mll_content
-0:7  - 0:8                    literal_char `x`
-0:8  - 0:11               "'''"
-0:11 - 0:12       issue: syntax_issue
-0:11 - 0:12         invalid_syntax
-0:11 - 0:12           invalid_character `,`
-0:13 - 0:16       issue: syntax_issue
-0:13 - 0:16         invalid_syntax
-0:13 - 0:16           invalid_character `'''`
-
-==================
 Unknown escape
 ==================
 a = "\q"
@@ -861,76 +253,6 @@ a = "\x0"
             issue: (syntax_issue
               (invalid_syntax
                 (invalid_escape)))))))))
-
-==================
-Invalid Unicode hex digit
-==================
-a = "\u00GG"
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (basic_string
-            issue: (syntax_issue
-              (invalid_syntax
-                (invalid_escape)))
-            (basic_char
-              (basic_unescaped))
-            (basic_char
-              (basic_unescaped))))))))
-
-==================
-Six closing basic quotes
-==================
-a = """x""""""
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (ml_basic_string
-            (ml_basic_body
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_quotes))))))
-    issue: (syntax_issue
-      (invalid_syntax
-        (invalid_character)))))
-
-==================
-Six closing literal quotes
-==================
-a = '''x''''''
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (ml_literal_string
-            (ml_literal_body
-              (mll_content
-                (literal_char))
-              (mll_quotes))))))
-    issue: (syntax_issue
-      (invalid_syntax
-        (invalid_character)))))
 
 ==================
 Backslash followed by non whitespace before newline
@@ -1124,6 +446,508 @@ a = "\u12
                 (missing_basic_string_close)))))))))
 
 ==================
+Multiline string retains an interior quote
+:cst
+==================
+a = """one"two"""
+
+---
+
+0:0  - 1:0    toml
+0:0  - 0:17     expression
+0:0  - 0:17       keyval
+0:0  - 0:1          key: key
+0:0  - 0:1            simple_key
+0:0  - 0:1              unquoted_key `a`
+0:2  - 0:3          "="
+0:4  - 0:17         value: val
+0:4  - 0:17           string
+0:4  - 0:17             ml_basic_string
+0:4  - 0:7                "\"\"\""
+0:7  - 0:14               ml_basic_body
+0:7  - 0:8                  mlb_content
+0:7  - 0:8                    basic_char
+0:7  - 0:8                      basic_unescaped `o`
+0:8  - 0:9                  mlb_content
+0:8  - 0:9                    basic_char
+0:8  - 0:9                      basic_unescaped `n`
+0:9  - 0:10                 mlb_content
+0:9  - 0:10                   basic_char
+0:9  - 0:10                     basic_unescaped `e`
+0:10 - 0:11                 mlb_quotes
+0:10 - 0:11                   "\""
+0:11 - 0:12                 mlb_content
+0:11 - 0:12                   basic_char
+0:11 - 0:12                     basic_unescaped `t`
+0:12 - 0:13                 mlb_content
+0:12 - 0:13                   basic_char
+0:12 - 0:13                     basic_unescaped `w`
+0:13 - 0:14                 mlb_content
+0:13 - 0:14                   basic_char
+0:13 - 0:14                     basic_unescaped `o`
+0:14 - 0:17               "\"\"\""
+0:17 - 1:0      newline
+0:17 - 0:18       `\n`
+
+==================
+Multiline string retains an interior apostrophe
+:cst
+==================
+a = '''one'two'''
+
+---
+
+0:0  - 1:0    toml
+0:0  - 0:17     expression
+0:0  - 0:17       keyval
+0:0  - 0:1          key: key
+0:0  - 0:1            simple_key
+0:0  - 0:1              unquoted_key `a`
+0:2  - 0:3          "="
+0:4  - 0:17         value: val
+0:4  - 0:17           string
+0:4  - 0:17             ml_literal_string
+0:4  - 0:7                "'''"
+0:7  - 0:14               ml_literal_body
+0:7  - 0:8                  mll_content
+0:7  - 0:8                    literal_char `o`
+0:8  - 0:9                  mll_content
+0:8  - 0:9                    literal_char `n`
+0:9  - 0:10                 mll_content
+0:9  - 0:10                   literal_char `e`
+0:10 - 0:11                 mll_quotes
+0:10 - 0:11                   "'"
+0:11 - 0:12                 mll_content
+0:11 - 0:12                   literal_char `t`
+0:12 - 0:13                 mll_content
+0:12 - 0:13                   literal_char `w`
+0:13 - 0:14                 mll_content
+0:13 - 0:14                   literal_char `o`
+0:14 - 0:17               "'''"
+0:17 - 1:0      newline
+0:17 - 0:18       `\n`
+
+==================
+Multiline basic string line continuations
+==================
+a = """one \
+ 	
+  two\
+"""
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (ml_basic_string
+            (ml_basic_body
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (mlb_escaped_nl
+                  (newline)
+                  (newline)))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (mlb_escaped_nl
+                  (newline))))))))))
+
+==================
+Multiline literal string with interior apostrophes and four closing apostrophes
+==================
+a = '''
+one ''two''''
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (ml_literal_string
+            (newline)
+            (ml_literal_body
+              (mll_content
+                (literal_char))
+              (mll_content
+                (literal_char))
+              (mll_content
+                (literal_char))
+              (mll_content
+                (literal_char))
+              (mll_quotes)
+              (mll_content
+                (literal_char))
+              (mll_content
+                (literal_char))
+              (mll_content
+                (literal_char))
+              (mll_quotes))))))))
+
+==================
+CRLF inside multiline basic string
+:cst
+==================
+a = """
+one
+two"""
+---
+
+0:0 - 2:6   toml
+0:0 - 2:6     expression
+0:0 - 2:6       keyval
+0:0 - 0:1         key: key
+0:0 - 0:1           simple_key
+0:0 - 0:1             unquoted_key `a`
+0:2 - 0:3         "="
+0:4 - 2:6         value: val
+0:4 - 2:6           string
+0:4 - 2:6             ml_basic_string
+0:4 - 0:7               "\"\"\""
+0:7 - 1:0               newline
+0:7 - 0:9                 `\r\n`
+1:0 - 2:3               ml_basic_body
+1:0 - 1:1                 mlb_content
+1:0 - 1:1                   basic_char
+1:0 - 1:1                     basic_unescaped `o`
+1:1 - 1:2                 mlb_content
+1:1 - 1:2                   basic_char
+1:1 - 1:2                     basic_unescaped `n`
+1:2 - 1:3                 mlb_content
+1:2 - 1:3                   basic_char
+1:2 - 1:3                     basic_unescaped `e`
+1:3 - 2:0                 mlb_content
+1:3 - 2:0                   newline
+1:3 - 1:5                     `\r\n`
+2:0 - 2:1                 mlb_content
+2:0 - 2:1                   basic_char
+2:0 - 2:1                     basic_unescaped `t`
+2:1 - 2:2                 mlb_content
+2:1 - 2:2                   basic_char
+2:1 - 2:2                     basic_unescaped `w`
+2:2 - 2:3                 mlb_content
+2:2 - 2:3                   basic_char
+2:2 - 2:3                     basic_unescaped `o`
+2:3 - 2:6               "\"\"\""
+
+==================
+Multiline basic string trims only the newline after the opening delimiter
+==================
+a = """
+
+one "two" ""three"""""
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (ml_basic_string
+            (newline)
+            (ml_basic_body
+              (mlb_content
+                (newline))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_quotes)
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_quotes)
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_quotes)
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_quotes))))))))
+
+==================
+Bare carriage return in multiline basic string
+:cst
+==================
+a = """onetwo"""
+---
+
+0:0  - 0:17   toml
+0:0  - 0:17     expression
+0:0  - 0:17       keyval
+0:0  - 0:1          key: key
+0:0  - 0:1            simple_key
+0:0  - 0:1              unquoted_key `a`
+0:2  - 0:3          "="
+0:4  - 0:17         value: val
+0:4  - 0:17           string
+0:4  - 0:17             ml_basic_string
+0:4  - 0:7                "\"\"\""
+0:7  - 0:14               ml_basic_body
+0:7  - 0:8                  mlb_content
+0:7  - 0:8                    basic_char
+0:7  - 0:8                      basic_unescaped `o`
+0:8  - 0:9                  mlb_content
+0:8  - 0:9                    basic_char
+0:8  - 0:9                      basic_unescaped `n`
+0:9  - 0:10                 mlb_content
+0:9  - 0:10                   basic_char
+0:9  - 0:10                     basic_unescaped `e`
+0:10 - 0:11                 issue: syntax_issue
+0:10 - 0:11                   invalid_syntax
+0:10 - 0:11                     invalid_line_ending `\r`
+0:11 - 0:12                 mlb_content
+0:11 - 0:12                   basic_char
+0:11 - 0:12                     basic_unescaped `t`
+0:12 - 0:13                 mlb_content
+0:12 - 0:13                   basic_char
+0:12 - 0:13                     basic_unescaped `w`
+0:13 - 0:14                 mlb_content
+0:13 - 0:14                   basic_char
+0:13 - 0:14                     basic_unescaped `o`
+0:14 - 0:17               "\"\"\""
+
+==================
+Bare carriage return in multiline literal string
+:cst
+==================
+a = '''onetwo'''
+---
+
+0:0  - 0:17   toml
+0:0  - 0:17     expression
+0:0  - 0:17       keyval
+0:0  - 0:1          key: key
+0:0  - 0:1            simple_key
+0:0  - 0:1              unquoted_key `a`
+0:2  - 0:3          "="
+0:4  - 0:17         value: val
+0:4  - 0:17           string
+0:4  - 0:17             ml_literal_string
+0:4  - 0:7                "'''"
+0:7  - 0:14               ml_literal_body
+0:7  - 0:8                  mll_content
+0:7  - 0:8                    literal_char `o`
+0:8  - 0:9                  mll_content
+0:8  - 0:9                    literal_char `n`
+0:9  - 0:10                 mll_content
+0:9  - 0:10                   literal_char `e`
+0:10 - 0:11                 issue: syntax_issue
+0:10 - 0:11                   invalid_syntax
+0:10 - 0:11                     invalid_line_ending `\r`
+0:11 - 0:12                 mll_content
+0:11 - 0:12                   literal_char `t`
+0:12 - 0:13                 mll_content
+0:12 - 0:13                   literal_char `w`
+0:13 - 0:14                 mll_content
+0:13 - 0:14                   literal_char `o`
+0:14 - 0:17               "'''"
+
+==================
+Stray delimiter after a multiline basic string
+:cst
+==================
+a = """x""" """
+---
+
+0:0  - 0:15   toml
+0:0  - 0:15     expression
+0:0  - 0:11       keyval
+0:0  - 0:1          key: key
+0:0  - 0:1            simple_key
+0:0  - 0:1              unquoted_key `a`
+0:2  - 0:3          "="
+0:4  - 0:11         value: val
+0:4  - 0:11           string
+0:4  - 0:11             ml_basic_string
+0:4  - 0:7                "\"\"\""
+0:7  - 0:8                ml_basic_body
+0:7  - 0:8                  mlb_content
+0:7  - 0:8                    basic_char
+0:7  - 0:8                      basic_unescaped `x`
+0:8  - 0:11               "\"\"\""
+0:12 - 0:15       issue: syntax_issue
+0:12 - 0:15         invalid_syntax
+0:12 - 0:15           invalid_character `\"\"\"`
+
+==================
+Stray delimiter after a multiline literal string
+:cst
+==================
+a = '''x''', '''
+---
+
+0:0  - 0:16   toml
+0:0  - 0:16     expression
+0:0  - 0:11       keyval
+0:0  - 0:1          key: key
+0:0  - 0:1            simple_key
+0:0  - 0:1              unquoted_key `a`
+0:2  - 0:3          "="
+0:4  - 0:11         value: val
+0:4  - 0:11           string
+0:4  - 0:11             ml_literal_string
+0:4  - 0:7                "'''"
+0:7  - 0:8                ml_literal_body
+0:7  - 0:8                  mll_content
+0:7  - 0:8                    literal_char `x`
+0:8  - 0:11               "'''"
+0:11 - 0:12       issue: syntax_issue
+0:11 - 0:12         invalid_syntax
+0:11 - 0:12           invalid_character `,`
+0:13 - 0:16       issue: syntax_issue
+0:13 - 0:16         invalid_syntax
+0:13 - 0:16           invalid_character `'''`
+
+==================
+Empty strings of each kind
+==================
+a = ""
+b = ''
+c = """"""
+d = ''''''
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (basic_string)))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (literal_string)))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (ml_basic_string)))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (ml_literal_string))))))
+
+==================
+Control character in basic string
+:cst
+==================
+a = ""
+---
+
+0:0 - 0:7   toml
+0:0 - 0:7     expression
+0:0 - 0:7       keyval
+0:0 - 0:1         key: key
+0:0 - 0:1           simple_key
+0:0 - 0:1             unquoted_key `a`
+0:2 - 0:3         "="
+0:4 - 0:7         value: val
+0:4 - 0:7           string
+0:4 - 0:7             basic_string
+0:4 - 0:5               "\""
+0:5 - 0:6               issue: syntax_issue
+0:5 - 0:6                 invalid_syntax
+0:5 - 0:6                   invalid_character ``
+0:6 - 0:7               "\""
+
+==================
+Invalid Unicode hex digit
+==================
+a = "\u00GG"
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (basic_string
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_escape)))
+            (basic_char
+              (basic_unescaped))
+            (basic_char
+              (basic_unescaped))))))))
+
+==================
 Unclosed basic string
 ==================
 a = "hello
@@ -1151,30 +975,6 @@ a = "hello
             issue: (syntax_issue
               (incomplete_syntax
                 (missing_basic_string_close)))))))))
-
-==================
-Unclosed literal string
-==================
-a = 'hello
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (string
-          (literal_string
-            (literal_char)
-            (literal_char)
-            (literal_char)
-            (literal_char)
-            (literal_char)
-            issue: (syntax_issue
-              (incomplete_syntax
-                (missing_literal_string_close)))))))))
 
 ==================
 Newline in basic string
@@ -1216,6 +1016,207 @@ two"
             issue: (syntax_issue
               (incomplete_syntax
                 (missing_basic_string_close)))))))))
+
+==================
+Equals signs inside strings and quoted keys
+==================
+"=" = "x=y"
+'=' = '='
+a = """=
+="""
+b = '''='''
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (quoted_key
+            (basic_string
+              (basic_char
+                (basic_unescaped))))))
+      value: (val
+        (string
+          (basic_string
+            (basic_char
+              (basic_unescaped))
+            (basic_char
+              (basic_unescaped))
+            (basic_char
+              (basic_unescaped)))))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (quoted_key
+            (literal_string
+              (literal_char)))))
+      value: (val
+        (string
+          (literal_string
+            (literal_char))))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (ml_basic_string
+            (ml_basic_body
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_content
+                (newline))
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))))))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (ml_literal_string
+            (ml_literal_body
+              (mll_content
+                (literal_char)))))))))
+
+==================
+Line continuation and equals sign after two content quotes
+==================
+a = """""\
+"""
+b = '''''='''
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (ml_basic_string
+            (ml_basic_body
+              (mlb_quotes)
+              (mlb_content
+                (mlb_escaped_nl
+                  (newline)))))))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (ml_literal_string
+            (ml_literal_body
+              (mll_quotes)
+              (mll_content
+                (literal_char)))))))))
+
+==================
+Six closing basic quotes
+==================
+a = """x""""""
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (ml_basic_string
+            (ml_basic_body
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
+              (mlb_quotes))))))
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_character)))))
+
+==================
+Six closing literal quotes
+==================
+a = '''x''''''
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (ml_literal_string
+            (ml_literal_body
+              (mll_content
+                (literal_char))
+              (mll_quotes))))))
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_character)))))
+
+==================
+DEL character in literal string
+:cst
+==================
+a = ''
+---
+
+0:0 - 0:7   toml
+0:0 - 0:7     expression
+0:0 - 0:7       keyval
+0:0 - 0:1         key: key
+0:0 - 0:1           simple_key
+0:0 - 0:1             unquoted_key `a`
+0:2 - 0:3         "="
+0:4 - 0:7         value: val
+0:4 - 0:7           string
+0:4 - 0:7             literal_string
+0:4 - 0:5               "'"
+0:5 - 0:6               issue: syntax_issue
+0:5 - 0:6                 invalid_syntax
+0:5 - 0:6                   invalid_character ``
+0:6 - 0:7               "'"
+
+==================
+Unclosed literal string
+==================
+a = 'hello
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (string
+          (literal_string
+            (literal_char)
+            (literal_char)
+            (literal_char)
+            (literal_char)
+            (literal_char)
+            issue: (syntax_issue
+              (incomplete_syntax
+                (missing_literal_string_close)))))))))
 
 ==================
 Newline in literal string

@@ -21,9 +21,11 @@ function parseCorpus(text) {
         `unsupported corpus attribute: ${attribute}`,
       );
     }
-    const parts = sections[index + 1].split("\n---\n");
-    assert.equal(parts.length, 2, `${name}: expected one output separator`);
-    const source = parts[0].endsWith("\r") ? parts[0].slice(0, -1) : parts[0];
+    const body = sections[index + 1];
+    const end = body.lastIndexOf("\n---\n");
+    assert.notEqual(end, -1, `${name}: missing output separator`);
+    const input = body.slice(0, end);
+    const source = input.endsWith("\r") ? input.slice(0, -1) : input;
     cases.push({ name, source });
   }
   return cases;
@@ -47,7 +49,7 @@ test("corpus inputs retain BOM, NUL, whitespace and line endings", () => {
   const text = [
     "==================\nEmpty\n==================\n\n---\n(toml)\n\n",
     "==================\nLayout\n:cst\n==================\n",
-    "\uFEFF \t\v\f\r\na=1\n\n\n---\nignored output\n\n",
+    "\uFEFF \t\v\f\r\n---\na=1\n\n\n---\nignored output\n\n",
     "==================\nNUL\n:cst\n==================\n",
     'a="\0"\n---\nignored output\n\n',
     "==================\nFinal CR\n:cst\n==================\n",
@@ -55,7 +57,7 @@ test("corpus inputs retain BOM, NUL, whitespace and line endings", () => {
   ].join("");
   assert.deepEqual(parseCorpus(text), [
     { name: "Empty", source: "" },
-    { name: "Layout", source: "\uFEFF \t\v\f\r\na=1\n\n" },
+    { name: "Layout", source: "\uFEFF \t\v\f\r\n---\na=1\n\n" },
     { name: "NUL", source: 'a="\0"' },
     { name: "Final CR", source: "a=1\r" },
   ]);

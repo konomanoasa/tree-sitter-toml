@@ -202,220 +202,6 @@ a = [0, 1, 2, 3, 5, 6, 7, 9, 10, 20, 23, 24, 59, 60, 61, 99, 100, 2000, 9999, 0.
 0:114 - 0:115             "]"
 
 ==================
-Decimal integers with signs and underscores
-==================
-a = 0
-b = -0
-c = +1234
-d = 1_000_000
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit)))))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit)))))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit1_9)
-              (digit)
-              (digit)
-              (digit)))))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit1_9)
-              (digit)
-              (digit)
-              (digit)
-              (digit)
-              (digit)
-              (digit))))))))
-
-==================
-Hexadecimal, octal, and binary integers
-==================
-a = 0xDeAd_beef
-b = 0o07_55
-c = 0b10_01
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (hex_int
-            (hexdig)
-            (hexdig)
-            (hexdig)
-            (hexdig)
-            (hexdig)
-            (hexdig)
-            (hexdig)
-            (hexdig))))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (oct_int
-            (digit0_7)
-            (digit0_7)
-            (digit0_7)
-            (digit0_7))))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (bin_int
-            (digit0_1)
-            (digit0_1)
-            (digit0_1)
-            (digit0_1)))))))
-
-==================
-Floats with fraction, exponent, and underscores
-==================
-a = -12.3_4e+0_2
-b = 1E-02
-c = 0.5
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (float
-          (float_int_part
-            (dec_int
-              (unsigned_dec_int
-                (digit1_9)
-                (digit))))
-          (frac
-            (zero_prefixable_int
-              (digit)
-              (digit)))
-          (exp
-            (float_exp_part
-              (zero_prefixable_int
-                (digit)
-                (digit))))))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (float
-          (float_int_part
-            (dec_int
-              (unsigned_dec_int
-                (digit))))
-          (exp
-            (float_exp_part
-              (zero_prefixable_int
-                (digit)
-                (digit))))))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (float
-          (float_int_part
-            (dec_int
-              (unsigned_dec_int
-                (digit))))
-          (frac
-            (zero_prefixable_int
-              (digit))))))))
-
-==================
-Special floats with optional sign
-==================
-a = +inf
-b = -nan
-c = nan
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (float
-          (special_float)))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (float
-          (special_float)))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (float
-          (special_float))))))
-
-==================
 Quotes end numeric junk before its first required digit: a=1.?"q2"=2
 :cst
 ==================
@@ -668,10 +454,82 @@ a=1 ;c=2
 0:7 - 0:8                 digit `2`
 
 ==================
-Equals inside numeric junk preserves the following digit in the same integer
+Numeric junk preserves an adjacent key-value pair
+==================
+a=1?key=2
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit1_9)
+              issue: (syntax_issue
+                (invalid_syntax
+                  (invalid_number)))))))))
+  issue: (syntax_issue
+    (invalid_syntax
+      (missing_newline)))
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit))))))))
+
+==================
+Space within number
+==================
+a = 1 2
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit))))))
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_character)))))
+
+==================
+Uppercase infinity
+==================
+a = INF
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        issue: (syntax_issue
+          (invalid_syntax
+            (invalid_value)))))))
+
+==================
+Unfinished leading-zero digits retain each digit
 :cst
 ==================
-a=1?=2
+a=0100
 ---
 
 0:0 - 0:6   toml
@@ -682,14 +540,95 @@ a=1?=2
 0:0 - 0:1             unquoted_key `a`
 0:1 - 0:2         "="
 0:2 - 0:6         value: val
-0:2 - 0:6           integer
-0:2 - 0:6             dec_int
-0:2 - 0:6               unsigned_dec_int
-0:2 - 0:3                 digit1_9 `1`
-0:3 - 0:5                 issue: syntax_issue
-0:3 - 0:5                   invalid_syntax
-0:3 - 0:5                     invalid_number `?=`
-0:5 - 0:6                 digit `2`
+0:2 - 0:6           issue: syntax_issue
+0:2 - 0:6             incomplete_syntax
+0:2 - 0:6               invalid_value
+0:2 - 0:3                 digit `0`
+0:3 - 0:4                 digit `1`
+0:4 - 0:5                 digit `0`
+0:5 - 0:6                 digit `0`
+
+==================
+Leading-zero digits at EOF retain an unfinished value
+==================
+a = 01
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        issue: (syntax_issue
+          (incomplete_syntax
+            (invalid_value
+              (digit)
+              (digit))))))))
+
+==================
+Decimal integers with signs and underscores
+==================
+a = 0
+b = -0
+c = +1234
+d = 1_000_000
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit)))))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit)))))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit1_9)
+              (digit)
+              (digit)
+              (digit)))))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit1_9)
+              (digit)
+              (digit)
+              (digit)
+              (digit)
+              (digit)
+              (digit))))))))
 
 ==================
 Zero stays a normal digit before an invalid separator at EOF
@@ -715,9 +654,9 @@ a=0_
 0:3 - 0:4                     invalid_number `_`
 
 ==================
-Invalid sign in fraction preserves following digits
+Consecutive digit separators
 ==================
-a=2.+0_2
+a = 1__2
 ---
 
 (toml
@@ -727,13 +666,148 @@ a=2.+0_2
         (simple_key
           (unquoted_key)))
       value: (val
-        (float
-          (float_int_part
-            (dec_int
-              (unsigned_dec_int
-                (digit))))
-          (frac
-            (zero_prefixable_int
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit1_9)
+              issue: (syntax_issue
+                (invalid_syntax
+                  (invalid_number)))
+              (digit))))))))
+
+==================
+Separator after base prefix
+==================
+a = 0x_12
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (hex_int
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_number)))
+            (hexdig)
+            (hexdig)))))))
+
+==================
+Completed integer retains its digit separator before an equals suffix
+==================
+a = 1_2=3
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit1_9)
+              (digit))))))
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_character)))))
+
+==================
+Trailing digit separator
+==================
+a = 1_
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit1_9)
+              issue: (syntax_issue
+                (incomplete_syntax
+                  (invalid_number))))))))))
+
+==================
+Hexadecimal, octal, and binary integers
+==================
+a = 0xDeAd_beef
+b = 0o07_55
+c = 0b10_01
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (hex_int
+            (hexdig)
+            (hexdig)
+            (hexdig)
+            (hexdig)
+            (hexdig)
+            (hexdig)
+            (hexdig)
+            (hexdig))))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (oct_int
+            (digit0_7)
+            (digit0_7)
+            (digit0_7)
+            (digit0_7))))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (bin_int
+            (digit0_1)
+            (digit0_1)
+            (digit0_1)
+            (digit0_1)))))))
+
+==================
+Signed hexadecimal integer
+==================
+a = +0x12
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit)
               issue: (syntax_issue
                 (invalid_syntax
                   (invalid_number)))
@@ -741,9 +815,11 @@ a=2.+0_2
               (digit))))))))
 
 ==================
-Repeated decimal point stays inside fraction
+Floats with fraction, exponent, and underscores
 ==================
-a=1.2.3
+a = -12.3_4e+0_2
+b = 1E-02
+c = 0.5
 ---
 
 (toml
@@ -757,13 +833,48 @@ a=1.2.3
           (float_int_part
             (dec_int
               (unsigned_dec_int
+                (digit1_9)
                 (digit))))
           (frac
             (zero_prefixable_int
               (digit)
-              issue: (syntax_issue
-                (invalid_syntax
-                  (invalid_number)))
+              (digit)))
+          (exp
+            (float_exp_part
+              (zero_prefixable_int
+                (digit)
+                (digit))))))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (float
+          (float_int_part
+            (dec_int
+              (unsigned_dec_int
+                (digit))))
+          (exp
+            (float_exp_part
+              (zero_prefixable_int
+                (digit)
+                (digit))))))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (float
+          (float_int_part
+            (dec_int
+              (unsigned_dec_int
+                (digit))))
+          (frac
+            (zero_prefixable_int
               (digit))))))))
 
 ==================
@@ -840,9 +951,9 @@ c={d=0e+e}
                             (invalid_number)))))))))))))))
 
 ==================
-Numeric junk preserves an adjacent key-value pair
+Dash before exponent letter stays in the integer
 ==================
-a=1?key=2
+a = 4-e2
 ---
 
 (toml
@@ -858,19 +969,119 @@ a=1?key=2
               (digit1_9)
               issue: (syntax_issue
                 (invalid_syntax
-                  (invalid_number)))))))))
-  issue: (syntax_issue
-    (invalid_syntax
-      (missing_newline)))
+                  (invalid_number)))
+              (digit))))))))
+
+==================
+Exponent missing digits
+==================
+a = 1e+
+---
+
+(toml
   (expression
     (keyval
       key: (key
         (simple_key
           (unquoted_key)))
       value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
+        (float
+          (float_int_part
+            (dec_int
+              (unsigned_dec_int
+                (digit))))
+          (exp
+            (float_exp_part
+              issue: (syntax_issue
+                (incomplete_syntax
+                  (missing_digits))))))))))
+
+==================
+Special floats with optional sign
+==================
+a = +inf
+b = -nan
+c = nan
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (float
+          (special_float)))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (float
+          (special_float)))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (float
+          (special_float))))))
+
+==================
+Invalid sign in fraction preserves following digits
+==================
+a=2.+0_2
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (float
+          (float_int_part
+            (dec_int
+              (unsigned_dec_int
+                (digit))))
+          (frac
+            (zero_prefixable_int
+              issue: (syntax_issue
+                (invalid_syntax
+                  (invalid_number)))
+              (digit)
+              (digit))))))))
+
+==================
+Repeated decimal point stays inside fraction
+==================
+a=1.2.3
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (float
+          (float_int_part
+            (dec_int
+              (unsigned_dec_int
+                (digit))))
+          (frac
+            (zero_prefixable_int
+              (digit)
+              issue: (syntax_issue
+                (invalid_syntax
+                  (invalid_number)))
               (digit))))))))
 
 ==================
@@ -924,176 +1135,6 @@ a=1.?key=2
               (digit))))))))
 
 ==================
-Signed decimal leading zero
-==================
-a = -01
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              issue: (syntax_issue
-                (invalid_syntax
-                  (invalid_number
-                    (digit))))
-              (digit))))))))
-
-==================
-Consecutive digit separators
-==================
-a = 1__2
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit1_9)
-              issue: (syntax_issue
-                (invalid_syntax
-                  (invalid_number)))
-              (digit))))))))
-
-==================
-Signed hexadecimal integer
-==================
-a = +0x12
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit)
-              issue: (syntax_issue
-                (invalid_syntax
-                  (invalid_number)))
-              (digit)
-              (digit))))))))
-
-==================
-Uppercase base prefix
-==================
-a = 0X12
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit)
-              issue: (syntax_issue
-                (invalid_syntax
-                  (invalid_number)))
-              (digit)
-              (digit))))))))
-
-==================
-Separator after base prefix
-==================
-a = 0x_12
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (hex_int
-            issue: (syntax_issue
-              (invalid_syntax
-                (invalid_number)))
-            (hexdig)
-            (hexdig)))))))
-
-==================
-Invalid octal digit
-==================
-a = 0o8
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (oct_int
-            issue: (syntax_issue
-              (invalid_syntax
-                (invalid_number)))))))))
-
-==================
-Invalid binary digit
-==================
-a = 0b2
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (bin_int
-            issue: (syntax_issue
-              (invalid_syntax
-                (invalid_number)))))))))
-
-==================
-Space within number
-==================
-a = 1 2
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit))))))
-    issue: (syntax_issue
-      (invalid_syntax
-        (invalid_character)))))
-
-==================
 Fraction missing integer part
 ==================
 a = .1
@@ -1141,89 +1182,6 @@ a = 01.2
               (digit))))))))
 
 ==================
-Uppercase infinity
-==================
-a = INF
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        issue: (syntax_issue
-          (invalid_syntax
-            (invalid_value)))))))
-
-==================
-Dash before exponent letter stays in the integer
-==================
-a = 4-e2
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit1_9)
-              issue: (syntax_issue
-                (invalid_syntax
-                  (invalid_number)))
-              (digit))))))))
-
-==================
-Completed integer retains its digit separator before an equals suffix
-==================
-a = 1_2=3
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit1_9)
-              (digit))))))
-    issue: (syntax_issue
-      (invalid_syntax
-        (invalid_character)))))
-==================
-Unfinished leading-zero digits retain each digit
-:cst
-==================
-a=0100
----
-
-0:0 - 0:6   toml
-0:0 - 0:6     expression
-0:0 - 0:6       keyval
-0:0 - 0:1         key: key
-0:0 - 0:1           simple_key
-0:0 - 0:1             unquoted_key `a`
-0:1 - 0:2         "="
-0:2 - 0:6         value: val
-0:2 - 0:6           issue: syntax_issue
-0:2 - 0:6             incomplete_syntax
-0:2 - 0:6               invalid_value
-0:2 - 0:3                 digit `0`
-0:3 - 0:4                 digit `1`
-0:4 - 0:5                 digit `0`
-0:5 - 0:6                 digit `0`
-
-==================
 Signed special float prefix at EOF
 ==================
 a = +in
@@ -1241,46 +1199,6 @@ a = +in
             issue: (syntax_issue
               (incomplete_syntax
                 (invalid_value)))))))))
-
-==================
-Leading-zero digits at EOF retain an unfinished value
-==================
-a = 01
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        issue: (syntax_issue
-          (incomplete_syntax
-            (invalid_value
-              (digit)
-              (digit))))))))
-
-==================
-Trailing digit separator
-==================
-a = 1_
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit1_9)
-              issue: (syntax_issue
-                (incomplete_syntax
-                  (invalid_number))))))))))
 
 ==================
 Fraction missing digits
@@ -1306,9 +1224,33 @@ a = 1.
                 (missing_digits)))))))))
 
 ==================
-Exponent missing digits
+Equals inside numeric junk preserves the following digit in the same integer
+:cst
 ==================
-a = 1e+
+a=1?=2
+---
+
+0:0 - 0:6   toml
+0:0 - 0:6     expression
+0:0 - 0:6       keyval
+0:0 - 0:1         key: key
+0:0 - 0:1           simple_key
+0:0 - 0:1             unquoted_key `a`
+0:1 - 0:2         "="
+0:2 - 0:6         value: val
+0:2 - 0:6           integer
+0:2 - 0:6             dec_int
+0:2 - 0:6               unsigned_dec_int
+0:2 - 0:3                 digit1_9 `1`
+0:3 - 0:5                 issue: syntax_issue
+0:3 - 0:5                   invalid_syntax
+0:3 - 0:5                     invalid_number `?=`
+0:5 - 0:6                 digit `2`
+
+==================
+Signed decimal leading zero
+==================
+a = -01
 ---
 
 (toml
@@ -1318,13 +1260,72 @@ a = 1e+
         (simple_key
           (unquoted_key)))
       value: (val
-        (float
-          (float_int_part
-            (dec_int
-              (unsigned_dec_int
-                (digit))))
-          (exp
-            (float_exp_part
+        (integer
+          (dec_int
+            (unsigned_dec_int
               issue: (syntax_issue
-                (incomplete_syntax
-                  (missing_digits))))))))))
+                (invalid_syntax
+                  (invalid_number
+                    (digit))))
+              (digit))))))))
+
+==================
+Uppercase base prefix
+==================
+a = 0X12
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit)
+              issue: (syntax_issue
+                (invalid_syntax
+                  (invalid_number)))
+              (digit)
+              (digit))))))))
+
+==================
+Invalid octal digit
+==================
+a = 0o8
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (oct_int
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_number)))))))))
+
+==================
+Invalid binary digit
+==================
+a = 0b2
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (bin_int
+            issue: (syntax_issue
+              (invalid_syntax
+                (invalid_number)))))))))

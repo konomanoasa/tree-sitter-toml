@@ -113,7 +113,7 @@ a=1 [b]
 0:6 - 0:7           "]"
 
 ==================
-an adjacent standard header follows a completed value
+An adjacent standard header follows a completed value
 :cst
 ==================
 a=1[b]
@@ -144,7 +144,7 @@ a=1[b]
 0:5 - 0:6           "]"
 
 ==================
-a spaced array table header follows a completed value
+A spaced array table header follows a completed value
 :cst
 ==================
 a=true [[b]]
@@ -173,7 +173,7 @@ a=true [[b]]
 0:10 - 0:12           "]]"
 
 ==================
-an adjacent array table header follows a completed value
+An adjacent array table header follows a completed value
 :cst
 ==================
 a=true[[b]]
@@ -232,7 +232,7 @@ a=[][]
 0:5 - 0:6           "]"
 
 ==================
-a table header does not supply an array opening
+A table header does not supply an array opening
 :cst
 ==================
 [x]
@@ -514,8 +514,9 @@ Table header followed by key value pair
           (unquoted_key)))
       value: (val
         (boolean)))))
+
 ==================
-an unfinished header follows a completed value
+An unfinished header follows a completed value
 :cst
 ==================
 a=1 [b
@@ -548,7 +549,7 @@ a=1 [b
 0:6 - 0:6               missing_std_table_close
 
 ==================
-a header opening alone follows a completed value
+A header opening alone follows a completed value
 :cst
 ==================
 a=1 [

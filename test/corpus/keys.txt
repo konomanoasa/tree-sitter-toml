@@ -23,6 +23,82 @@ Bare keys with letters, digits, underscores, and dashes
         (boolean)))))
 
 ==================
+Contiguous forbidden bare key characters preserve normal key fragments
+==================
+a@@b=1
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)
+          issue: (syntax_issue
+            (invalid_syntax
+              (invalid_key_character)))
+          (unquoted_key)))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit))))))))
+
+==================
+Empty bare key
+==================
+= true
+---
+
+(toml
+  (expression
+    (keyval
+      issue: (syntax_issue
+        (invalid_syntax
+          (missing_key)))
+      value: (val
+        (boolean)))))
+
+==================
+Invalid bare key preserves normal fragments
+==================
+a🌿b = 1
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)
+          issue: (syntax_issue
+            (invalid_syntax
+              (invalid_key_character)))
+          (unquoted_key)))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit))))))))
+
+==================
+Non ASCII bare key
+==================
+日本 = true
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          issue: (syntax_issue
+            (invalid_syntax
+              (invalid_key_character)))))
+      value: (val
+        (boolean)))))
+
+==================
 Quoted keys, empty and with escape
 ==================
 "" = true
@@ -64,6 +140,60 @@ Quoted keys, empty and with escape
         (boolean)))))
 
 ==================
+Quote run without a keyval
+:cst
+==================
+x """ y
+---
+
+0:0 - 0:7   toml
+0:0 - 0:7     expression
+0:0 - 0:7       keyval
+0:0 - 0:1         key: key
+0:0 - 0:1           simple_key
+0:0 - 0:1             unquoted_key `x`
+0:2 - 0:2         issue: syntax_issue
+0:2 - 0:2           invalid_syntax
+0:2 - 0:2             missing_assignment_operator
+0:2 - 0:7         value: val
+0:2 - 0:7           string
+0:2 - 0:7             ml_basic_string
+0:2 - 0:5               "\"\"\""
+0:5 - 0:7               ml_basic_body
+0:5 - 0:6                 mlb_content
+0:5 - 0:6                   basic_char
+0:5 - 0:6                     basic_unescaped ` `
+0:6 - 0:7                 mlb_content
+0:6 - 0:7                   basic_char
+0:6 - 0:7                     basic_unescaped `y`
+0:7 - 0:7               issue: syntax_issue
+0:7 - 0:7                 incomplete_syntax
+0:7 - 0:7                   missing_ml_basic_string_close
+
+==================
+Quote pair as the whole document
+:cst
+==================
+""
+---
+
+0:0 - 0:2   toml
+0:0 - 0:2     expression
+0:0 - 0:2       keyval
+0:0 - 0:2         key: key
+0:0 - 0:2           simple_key
+0:0 - 0:2             quoted_key
+0:0 - 0:2               basic_string
+0:0 - 0:1                 "\""
+0:1 - 0:2                 "\""
+0:2 - 0:2         issue: syntax_issue
+0:2 - 0:2           incomplete_syntax
+0:2 - 0:2             missing_assignment_operator
+0:2 - 0:2         issue: syntax_issue
+0:2 - 0:2           incomplete_syntax
+0:2 - 0:2             missing_value
+
+==================
 Dotted key with whitespace around dots and quoted segments
 ==================
 a 	. "b.c" . 'd' = true
@@ -93,7 +223,155 @@ a 	. "b.c" . 'd' = true
         (boolean)))))
 
 ==================
-vertical tab as whitespace
+Dotted key missing first segment
+==================
+.a = 1
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (dotted_key
+          issue: (syntax_issue
+            (invalid_syntax
+              (missing_key)))
+          (simple_key
+            (unquoted_key))))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit))))))))
+
+==================
+Following dotted keys retain missing middle and last segments
+==================
+a=1 x..y=2 z.=3
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit)))))))
+  issue: (syntax_issue
+    (invalid_syntax
+      (missing_newline)))
+  (expression
+    (keyval
+      key: (key
+        (dotted_key
+          (simple_key
+            (unquoted_key))
+          issue: (syntax_issue
+            (invalid_syntax
+              (missing_key)))
+          (simple_key
+            (unquoted_key))))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit)))))))
+  issue: (syntax_issue
+    (invalid_syntax
+      (missing_newline)))
+  (expression
+    (keyval
+      key: (key
+        (dotted_key
+          (simple_key
+            (unquoted_key))
+          issue: (syntax_issue
+            (invalid_syntax
+              (missing_key)))))
+      value: (val
+        (integer
+          (dec_int
+            (unsigned_dec_int
+              (digit))))))))
+
+==================
+Dotted key missing segment
+==================
+a..b = true
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (dotted_key
+          (simple_key
+            (unquoted_key))
+          issue: (syntax_issue
+            (invalid_syntax
+              (missing_key)))
+          (simple_key
+            (unquoted_key))))
+      value: (val
+        (boolean)))))
+
+==================
+Dotted key trailing dot
+==================
+a. = true
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (dotted_key
+          (simple_key
+            (unquoted_key))
+          issue: (syntax_issue
+            (invalid_syntax
+              (missing_key)))))
+      value: (val
+        (boolean)))))
+
+==================
+Newline in dotted key
+==================
+a.
+b = true
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (dotted_key
+          (simple_key
+            (unquoted_key))
+          issue: (syntax_issue
+            (invalid_syntax
+              (missing_key)))))
+      issue: (syntax_issue
+        (invalid_syntax
+          (missing_assignment_operator)))
+      issue: (syntax_issue
+        (invalid_syntax
+          (missing_value)))))
+  (newline)
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (boolean)))))
+
+==================
+Vertical tab as whitespace
 :cst
 ==================
 a= true
@@ -438,158 +716,6 @@ a=1 ..=2
 0:4 - 0:8           invalid_character `..=2`
 
 ==================
-Contiguous forbidden bare key characters preserve normal key fragments
-==================
-a@@b=1
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)
-          issue: (syntax_issue
-            (invalid_syntax
-              (invalid_key_character)))
-          (unquoted_key)))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit))))))))
-
-==================
-Empty bare key
-==================
-= true
----
-
-(toml
-  (expression
-    (keyval
-      issue: (syntax_issue
-        (invalid_syntax
-          (missing_key)))
-      value: (val
-        (boolean)))))
-
-==================
-Invalid bare key preserves normal fragments
-==================
-a🌿b = 1
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)
-          issue: (syntax_issue
-            (invalid_syntax
-              (invalid_key_character)))
-          (unquoted_key)))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit))))))))
-
-==================
-Dotted key missing first segment
-==================
-.a = 1
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (dotted_key
-          issue: (syntax_issue
-            (invalid_syntax
-              (missing_key)))
-          (simple_key
-            (unquoted_key))))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit))))))))
-
-==================
-Following dotted keys retain missing middle and last segments
-==================
-a=1 x..y=2 z.=3
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit)))))))
-  issue: (syntax_issue
-    (invalid_syntax
-      (missing_newline)))
-  (expression
-    (keyval
-      key: (key
-        (dotted_key
-          (simple_key
-            (unquoted_key))
-          issue: (syntax_issue
-            (invalid_syntax
-              (missing_key)))
-          (simple_key
-            (unquoted_key))))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit)))))))
-  issue: (syntax_issue
-    (invalid_syntax
-      (missing_newline)))
-  (expression
-    (keyval
-      key: (key
-        (dotted_key
-          (simple_key
-            (unquoted_key))
-          issue: (syntax_issue
-            (invalid_syntax
-              (missing_key)))))
-      value: (val
-        (integer
-          (dec_int
-            (unsigned_dec_int
-              (digit))))))))
-
-==================
-Non ASCII bare key
-==================
-日本 = true
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-              issue: (syntax_issue
-                (invalid_syntax
-                  (invalid_key_character)))))
-      value: (val
-        (boolean)))))
-
-==================
 Multiline string as key
 ==================
 """a""" = true
@@ -621,128 +747,3 @@ Multiline string as key
             (basic_string))))
       value: (val
         (boolean)))))
-
-==================
-Dotted key missing segment
-==================
-a..b = true
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (dotted_key
-          (simple_key
-            (unquoted_key))
-          issue: (syntax_issue
-            (invalid_syntax
-              (missing_key)))
-          (simple_key
-            (unquoted_key))))
-      value: (val
-        (boolean)))))
-
-==================
-Dotted key trailing dot
-==================
-a. = true
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (dotted_key
-          (simple_key
-            (unquoted_key))
-          issue: (syntax_issue
-            (invalid_syntax
-              (missing_key)))))
-      value: (val
-        (boolean)))))
-
-==================
-Newline in dotted key
-==================
-a.
-b = true
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (dotted_key
-          (simple_key
-            (unquoted_key))
-          issue: (syntax_issue
-            (invalid_syntax
-              (missing_key)))))
-      issue: (syntax_issue
-        (invalid_syntax
-          (missing_assignment_operator)))
-      issue: (syntax_issue
-        (invalid_syntax
-          (missing_value)))))
-  (newline)
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (boolean)))))
-==================
-quote run without a keyval
-:cst
-==================
-x """ y
----
-
-0:0 - 0:7   toml
-0:0 - 0:7     expression
-0:0 - 0:7       keyval
-0:0 - 0:1         key: key
-0:0 - 0:1           simple_key
-0:0 - 0:1             unquoted_key `x`
-0:2 - 0:2         issue: syntax_issue
-0:2 - 0:2           invalid_syntax
-0:2 - 0:2             missing_assignment_operator
-0:2 - 0:7         value: val
-0:2 - 0:7           string
-0:2 - 0:7             ml_basic_string
-0:2 - 0:5               "\"\"\""
-0:5 - 0:7               ml_basic_body
-0:5 - 0:6                 mlb_content
-0:5 - 0:6                   basic_char
-0:5 - 0:6                     basic_unescaped ` `
-0:6 - 0:7                 mlb_content
-0:6 - 0:7                   basic_char
-0:6 - 0:7                     basic_unescaped `y`
-0:7 - 0:7               issue: syntax_issue
-0:7 - 0:7                 incomplete_syntax
-0:7 - 0:7                   missing_ml_basic_string_close
-
-==================
-quote pair as the whole document
-:cst
-==================
-""
----
-
-0:0 - 0:2   toml
-0:0 - 0:2     expression
-0:0 - 0:2       keyval
-0:0 - 0:2         key: key
-0:0 - 0:2           simple_key
-0:0 - 0:2             quoted_key
-0:0 - 0:2               basic_string
-0:0 - 0:1                 "\""
-0:1 - 0:2                 "\""
-0:2 - 0:2         issue: syntax_issue
-0:2 - 0:2           incomplete_syntax
-0:2 - 0:2             missing_assignment_operator
-0:2 - 0:2         issue: syntax_issue
-0:2 - 0:2           incomplete_syntax
-0:2 - 0:2             missing_value

@@ -470,7 +470,7 @@ a = 9999-12-31T23:59:60-23:59
                     (digit)))))))))))
 
 ==================
-zero month
+Zero month
 :cst
 ==================
 a = 2026-00-01
@@ -505,7 +505,7 @@ a = 2026-00-01
 0:13 - 0:14                   digit `1`
 
 ==================
-month above twelve
+Month above twelve
 :cst
 ==================
 a = 2026-13-01
@@ -540,7 +540,7 @@ a = 2026-13-01
 0:13 - 0:14                   digit `1`
 
 ==================
-month with two nines
+Month with two nines
 :cst
 ==================
 a = 2026-99-01
@@ -575,7 +575,7 @@ a = 2026-99-01
 0:13 - 0:14                   digit `1`
 
 ==================
-zero day
+Zero day
 :cst
 ==================
 a = 2026-01-00
@@ -610,7 +610,7 @@ a = 2026-01-00
 0:13 - 0:14                         digit `0`
 
 ==================
-day above thirty-one
+Day above thirty-one
 :cst
 ==================
 a = 2026-01-32
@@ -645,7 +645,7 @@ a = 2026-01-32
 0:13 - 0:14                         digit `2`
 
 ==================
-day with two nines
+Day with two nines
 :cst
 ==================
 a = 2026-01-99
@@ -680,7 +680,7 @@ a = 2026-01-99
 0:13 - 0:14                         digit `9`
 
 ==================
-hour above twenty-three
+Hour above twenty-three
 :cst
 ==================
 a = 24:00
@@ -709,7 +709,7 @@ a = 24:00
 0:8 - 0:9                   digit `0`
 
 ==================
-hour with two nines
+Hour with two nines
 :cst
 ==================
 a = 99:00
@@ -738,7 +738,7 @@ a = 99:00
 0:8 - 0:9                   digit `0`
 
 ==================
-minute above fifty-nine
+Minute above fifty-nine
 :cst
 ==================
 a = 00:60
@@ -767,7 +767,7 @@ a = 00:60
 0:8 - 0:9                         digit `0`
 
 ==================
-minute with two nines
+Minute with two nines
 :cst
 ==================
 a = 00:99
@@ -796,7 +796,7 @@ a = 00:99
 0:8 - 0:9                         digit `9`
 
 ==================
-second above sixty
+Second above sixty
 :cst
 ==================
 a = 00:00:61
@@ -829,7 +829,7 @@ a = 00:00:61
 0:11 - 0:12                         digit `1`
 
 ==================
-fraction after an out-of-range second
+Fraction after an out-of-range second
 :cst
 ==================
 a = 00:00:61.5
@@ -865,7 +865,7 @@ a = 00:00:61.5
 0:13 - 0:14                   digit `5`
 
 ==================
-second with two nines
+Second with two nines
 :cst
 ==================
 a = 00:00:99
@@ -898,7 +898,7 @@ a = 00:00:99
 0:11 - 0:12                         digit `9`
 
 ==================
-out-of-range local date-time hour
+Out-of-range local date-time hour
 :cst
 ==================
 a = 2026-01-01T24:00:00
@@ -947,7 +947,7 @@ a = 2026-01-01T24:00:00
 0:22 - 0:23                   digit `0`
 
 ==================
-out-of-range UTC minute
+Out-of-range UTC minute
 :cst
 ==================
 a = 2026-01-01T00:60:00Z
@@ -999,7 +999,7 @@ a = 2026-01-01T00:60:00Z
 0:23 - 0:24                   "Z"
 
 ==================
-positive offset hour above twenty-three
+Positive offset hour above twenty-three
 :cst
 ==================
 a = 2026-01-01T00:00+24:00
@@ -1055,7 +1055,7 @@ a = 2026-01-01T00:00+24:00
 0:25 - 0:26                       digit `0`
 
 ==================
-negative offset hour above twenty-three
+Negative offset hour above twenty-three
 :cst
 ==================
 a = 2026-01-01T00:00-24:00
@@ -1111,7 +1111,7 @@ a = 2026-01-01T00:00-24:00
 0:25 - 0:26                       digit `0`
 
 ==================
-positive offset minute above fifty-nine
+Positive offset minute above fifty-nine
 :cst
 ==================
 a = 2026-01-01T00:00+00:60
@@ -1167,7 +1167,7 @@ a = 2026-01-01T00:00+00:60
 0:25 - 0:26                             digit `0`
 
 ==================
-negative offset minute above fifty-nine
+Negative offset minute above fifty-nine
 :cst
 ==================
 a = 2026-01-01T00:00-00:60
@@ -1526,6 +1526,7 @@ a=12:34+01:00
                       (time_minute
                         (digit)
                         (digit)))))))))))))
+
 ==================
 Fraction without digits
 ==================

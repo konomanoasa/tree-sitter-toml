@@ -1,4 +1,40 @@
 ==================
+Array with comments and newlines around values and separators
+==================
+a = [
+# first
+true # value
+, # comma
+false # last
+,
+]
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (array
+          (array_values
+            (newline)
+            (comment)
+            (newline)
+            (val
+              (boolean))
+            (comment)
+            (newline)
+            (comment)
+            (newline)
+            (val
+              (boolean))
+            (comment)
+            (newline))
+          (newline))))))
+
+==================
 List range includes leading layout: a=[ []]
 :cst
 ==================
@@ -65,42 +101,6 @@ a = [ true , false , ]
               (boolean))
             (val
               (boolean))))))))
-
-==================
-Array with comments and newlines around values and separators
-==================
-a = [
-# first
-true # value
-, # comma
-false # last
-,
-]
----
-
-(toml
-  (expression
-    (keyval
-      key: (key
-        (simple_key
-          (unquoted_key)))
-      value: (val
-        (array
-          (array_values
-            (newline)
-            (comment)
-            (newline)
-            (val
-              (boolean))
-            (comment)
-            (newline)
-            (comment)
-            (newline)
-            (val
-              (boolean))
-            (comment)
-            (newline))
-          (newline))))))
 
 ==================
 Empty array with comment
@@ -276,7 +276,7 @@ a=[ }]
 0:5 - 0:6             "]"
 
 ==================
-a bracket inside an array starts another array value
+A bracket inside an array starts another array value
 :cst
 ==================
 a=[1 [2]]
@@ -314,7 +314,7 @@ a=[1 [2]]
 0:8 - 0:9             "]"
 
 ==================
-junk stops before the enclosing array's closing
+Junk stops before the enclosing array's closing
 :cst
 ==================
 a=[{b=1 x]
@@ -354,7 +354,7 @@ a=[{b=1 x]
 0:9  - 0:10             "]"
 
 ==================
-a closing brace unwinds the innermost array only
+A closing brace unwinds the innermost array only
 :cst
 ==================
 a=[{x=[1}]
@@ -396,7 +396,7 @@ a=[{x=[1}]
 0:9  - 0:10             "]"
 
 ==================
-consecutive unmatched closings form one issue
+Consecutive unmatched closings form one issue
 :cst
 ==================
 a=[1}}]
@@ -452,7 +452,7 @@ a=[1}]
 0:5 - 0:6             "]"
 
 ==================
-an enclosing array closes after the table's missing brace
+An enclosing array closes after the table's missing brace
 :cst
 ==================
 a=[{b=1]
@@ -489,7 +489,7 @@ a=[{b=1]
 0:7 - 0:8             "]"
 
 ==================
-an unmatched brace stays in the innermost array
+An unmatched brace stays in the innermost array
 :cst
 ==================
 a=[[1}]]
@@ -522,7 +522,7 @@ a=[[1}]]
 0:7 - 0:8             "]"
 
 ==================
-an unmatched brace does not synthesize a value
+An unmatched brace does not synthesize a value
 :cst
 ==================
 a=[}]
@@ -545,7 +545,7 @@ a=[}]
 0:4 - 0:5             "]"
 
 ==================
-an unmatched brace after a comma preserves the following value
+An unmatched brace after a comma preserves the following value
 :cst
 ==================
 a=[1,}2]
@@ -579,7 +579,7 @@ a=[1,}2]
 0:7 - 0:8             "]"
 
 ==================
-an unmatched brace after a trailing comma stays inside the array
+An unmatched brace after a trailing comma stays inside the array
 :cst
 ==================
 a=[1,}]
@@ -608,7 +608,7 @@ a=[1,}]
 0:6 - 0:7             "]"
 
 ==================
-a newline after a trailing comma and an unmatched brace stays with the array
+A newline after a trailing comma and an unmatched brace stays with the array
 :cst
 ==================
 a=[1,}
@@ -785,6 +785,7 @@ a=[,1,,2]
                 (dec_int
                   (unsigned_dec_int
                     (digit)))))))))))
+
 ==================
 Unclosed array
 ==================

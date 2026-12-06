@@ -546,7 +546,7 @@ a={b=1 .=2}
 0:10 - 0:11             "}"
 
 ==================
-a bracket inside an inline table retains an unexpected array value
+A bracket inside an inline table retains an unexpected array value
 :cst
 ==================
 a={b=1 [2]}
@@ -592,7 +592,7 @@ a={b=1 [2]}
 0:10 - 0:11             "}"
 
 ==================
-inline junk and an unmatched closing form one issue
+Inline junk and an unmatched closing form one issue
 :cst
 ==================
 a={b=1 x]}
@@ -625,7 +625,7 @@ a={b=1 x]}
 0:9  - 0:10             "}"
 
 ==================
-junk after an unexpected value joins the unmatched closing
+Junk after an unexpected value joins the unmatched closing
 :cst
 ==================
 a={[]a]}
@@ -655,7 +655,7 @@ a={[]a]}
 0:7 - 0:8             "}"
 
 ==================
-junk between unmatched closings stays in one issue
+Junk between unmatched closings stays in one issue
 :cst
 ==================
 a={b=1]x]}
@@ -688,7 +688,7 @@ a={b=1]x]}
 0:9  - 0:10             "}"
 
 ==================
-whitespace separates junk from an unmatched closing
+Whitespace separates junk from an unmatched closing
 :cst
 ==================
 a={b=1 x ]}
@@ -724,7 +724,7 @@ a={b=1 x ]}
 0:10 - 0:11             "}"
 
 ==================
-a comma after joined junk still separates the next keyval
+A comma after joined junk still separates the next keyval
 :cst
 ==================
 a={b=1 x],c=2}
@@ -768,7 +768,7 @@ a={b=1 x],c=2}
 0:13 - 0:14             "}"
 
 ==================
-a confirmed key after an unmatched closing starts a new keyval
+A confirmed key after an unmatched closing starts a new keyval
 :cst
 ==================
 a={b=1]c=2}
@@ -814,7 +814,7 @@ a={b=1]c=2}
 0:10 - 0:11             "}"
 
 ==================
-spaced text after an unmatched closing stays junk
+Spaced text after an unmatched closing stays junk
 :cst
 ==================
 a={b=1] x}
@@ -850,7 +850,7 @@ a={b=1] x}
 0:9  - 0:10             "}"
 
 ==================
-a spaced confirmed key after an unmatched closing starts a new keyval
+A spaced confirmed key after an unmatched closing starts a new keyval
 :cst
 ==================
 a={b=1] c=2}
@@ -896,7 +896,7 @@ a={b=1] c=2}
 0:11 - 0:12             "}"
 
 ==================
-a closing bracket unwinds the innermost table only
+A closing bracket unwinds the innermost table only
 :cst
 ==================
 a={x=[{y=1]}
@@ -1012,7 +1012,7 @@ a={b=1]}
 0:7 - 0:8             "}"
 
 ==================
-an enclosing table closes after the array's missing bracket
+An enclosing table closes after the array's missing bracket
 :cst
 ==================
 a={b=[1}
@@ -1049,7 +1049,7 @@ a={b=[1}
 0:7 - 0:8             "}"
 
 ==================
-an unmatched bracket does not synthesize a keyval
+An unmatched bracket does not synthesize a keyval
 :cst
 ==================
 a={]}
@@ -1072,7 +1072,7 @@ a={]}
 0:4 - 0:5             "}"
 
 ==================
-an unmatched bracket after a comma preserves the following keyval
+An unmatched bracket after a comma preserves the following keyval
 :cst
 ==================
 a={b=1,]c=2}
@@ -1116,7 +1116,7 @@ a={b=1,]c=2}
 0:11 - 0:12             "}"
 
 ==================
-a comment after a trailing comma and an unmatched bracket stays with the table
+A comment after a trailing comma and an unmatched bracket stays with the table
 :cst
 ==================
 a={b=1,]#c
@@ -1455,6 +1455,7 @@ a={b=1 .""..=2}
                   (dec_int
                     (unsigned_dec_int
                       (digit))))))))))))
+
 ==================
 Unclosed inline table
 ==================

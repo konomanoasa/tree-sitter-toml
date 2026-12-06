@@ -7,8 +7,9 @@ Comment with Unicode and tab at end of file
 (toml
   (expression
     (comment)))
+
 ==================
-control character in comment
+Control character in comment
 :cst
 ==================
 # 
