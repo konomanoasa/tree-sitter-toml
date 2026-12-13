@@ -15,7 +15,7 @@ static PyObject *language(PyObject *self, PyObject *args) {
 }
 
 static PyMethodDef methods[] = {
-  {"language", language, METH_NOARGS, "Return the TOML language capsule."},
+  {"language", language, METH_NOARGS, "Return the toml language capsule."},
   {NULL, NULL, 0, NULL},
 };
 

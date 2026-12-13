@@ -39,7 +39,6 @@ static bool is_newline(int32_t c) {
   return c == '\r' || c == '\n';
 }
 
-// UTF-16 may expose lone surrogates without the error sentinel.
 static bool is_invalid_encoding(int32_t c) {
   return c == -1 || (c >= 0xd800 && c <= 0xdfff);
 }
@@ -131,7 +130,6 @@ static bool valid_date_element_start(const bool *valid) {
 static bool emit(TSLexer *lexer, const bool *valid, enum TokenType token) {
   if (!valid[token]) return false;
   lexer->result_symbol = token;
-  // Invalidate edits to the final lookahead character.
   if (!lexer->eof(lexer)) lexer->advance(lexer, false);
   return true;
 }
@@ -304,7 +302,6 @@ static void resume_rejected_key(
     continue_rejected_key(scanner, lexer->lookahead, false);
 }
 
-// Clear finished chains before zero-width tokens to allow reuse.
 static void end_rejected_chain(struct Scanner *scanner, TSLexer *lexer) {
   const enum RejectedKey rejected = scanner->rejected_key;
   if (rejected == NO_REJECTED_KEY) return;

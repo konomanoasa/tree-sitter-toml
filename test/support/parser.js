@@ -135,7 +135,7 @@ function parseInput(
   }
 }
 
-// Replay edit prefixes because the CLI returns only the final CST.
+// The CLI returns only the final CST.
 function* parseHistory(source, edits, options = {}) {
   let initial = Buffer.from(source);
   let current = initial;
@@ -183,51 +183,10 @@ function assertIncrementalEqualsFresh(initial, edits, source) {
   }
 }
 
-function assertEditHistory({ source, edits }) {
-  const history = parseHistory(source, edits);
-  history.next();
-  let result;
-  let count = 0;
-  for (const { tree, source: current } of history) {
-    count++;
-    try {
-      assertFresh(tree, current);
-      result = tree;
-    } catch (error) {
-      throw new Error(
-        `edit ${count}/${edits.length}: ${JSON.stringify({ source, edits })}`,
-        { cause: error },
-      );
-    }
-  }
-  return result;
-}
-
-function assertValidHistory(initial, steps) {
-  const history = parseHistory(initial, steps);
-  history.next();
-  for (const [index, { source: expected, valid }] of steps.entries()) {
-    try {
-      const next = history.next();
-      assert.equal(next.done, false);
-      const { tree, source } = next.value;
-      assert.equal(
-        source.toString(),
-        expected,
-        "edit fixture must produce the explicit expected input",
-      );
-      assertFresh(tree, source);
-      assert.equal(tree.issues.length === 0, valid, tree.cst);
-    } catch (error) {
-      throw new Error(`edit ${index + 1}/${steps.length}`, { cause: error });
-    }
-  }
-}
-
 export {
   applyEdits,
-  assertEditHistory,
+  assertFresh,
   assertIncrementalEqualsFresh,
-  assertValidHistory,
   parse,
+  parseHistory,
 };

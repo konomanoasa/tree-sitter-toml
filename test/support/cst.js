@@ -90,7 +90,7 @@ function parseCst(cst, source, encoding = "utf8") {
     cst,
     nodes,
     issues: issues(nodes, cst),
-    // CLI status misses hidden missing tokens.
+    // CLI may exit 0 on a hidden MISSING.
     hasError: /^[^ \t\r\n]+[ \t]+-[ \t]+[^ \t\r\n]+[ \t]+•/.test(cst),
   };
 }
