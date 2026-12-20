@@ -6,7 +6,8 @@ Comment with Unicode and tab at end of file
 
 (toml
   (expression
-    (comment)))
+    (comment
+      (comment_text))))
 
 ==================
 Control character in comment
@@ -18,7 +19,8 @@ Control character in comment
 0:0 - 0:3   toml
 0:0 - 0:3     expression
 0:0 - 0:3       comment
-0:0 - 0:2         comment_text `# `
+0:0 - 0:1         "#"
+0:1 - 0:2         comment_text ` `
 0:2 - 0:3         issue: syntax_issue
 0:2 - 0:3           invalid_syntax
 0:2 - 0:3             invalid_character ``

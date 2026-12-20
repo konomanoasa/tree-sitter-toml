@@ -82,7 +82,8 @@ two""", # comma
         (inline_table
           (inline_table_keyvals
             (newline)
-            (comment)
+            (comment
+              (comment_text))
             (newline)
             (keyval
               key: (key
@@ -90,7 +91,8 @@ two""", # comma
                   (unquoted_key)))
               value: (val
                 (boolean)))
-            (comment)
+            (comment
+              (comment_text))
             (newline)
             (keyval
               key: (key
@@ -104,23 +106,12 @@ two""", # comma
                         (basic_char
                           (basic_unescaped)))
                       (mlb_content
-                        (basic_char
-                          (basic_unescaped)))
-                      (mlb_content
-                        (basic_char
-                          (basic_unescaped)))
-                      (mlb_content
                         (newline))
                       (mlb_content
                         (basic_char
-                          (basic_unescaped)))
-                      (mlb_content
-                        (basic_char
-                          (basic_unescaped)))
-                      (mlb_content
-                        (basic_char
                           (basic_unescaped)))))))))
-          (comment)
+          (comment
+            (comment_text))
           (newline))))))
 
 ==================
@@ -138,7 +129,8 @@ a = {# empty
           (unquoted_key)))
       value: (val
         (inline_table
-          (comment)
+          (comment
+            (comment_text))
           (newline))))))
 
 ==================
@@ -1148,7 +1140,9 @@ a={b=1,]#c
 0:7  - 0:8                issue: syntax_issue
 0:7  - 0:8                  invalid_syntax
 0:7  - 0:8                    invalid_character `]`
-0:8  - 0:10             comment `#c`
+0:8  - 0:10             comment
+0:8  - 0:9                "#"
+0:9  - 0:10               comment_text `c`
 0:10 - 1:0              newline
 0:10 - 0:11               `\n`
 1:0  - 1:1              "}"
@@ -1502,7 +1496,8 @@ a = {x=true # }
                   (unquoted_key)))
               value: (val
                 (boolean))))
-          (comment)
+          (comment
+            (comment_text))
           issue: (syntax_issue
             (incomplete_syntax
               (missing_inline_table_close))))))))

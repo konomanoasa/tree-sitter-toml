@@ -133,9 +133,7 @@ Quoted keys, empty and with escape
             (basic_string
               (basic_char
                 (escaped
-                  (escape_seq_char
-                    (hexdig)
-                    (hexdig))))))))
+                  (hexdig)))))))
       value: (val
         (boolean)))))
 
@@ -160,12 +158,9 @@ x """ y
 0:2 - 0:7             ml_basic_string
 0:2 - 0:5               "\"\"\""
 0:5 - 0:7               ml_basic_body
-0:5 - 0:6                 mlb_content
-0:5 - 0:6                   basic_char
-0:5 - 0:6                     basic_unescaped ` `
-0:6 - 0:7                 mlb_content
-0:6 - 0:7                   basic_char
-0:6 - 0:7                     basic_unescaped `y`
+0:5 - 0:7                 mlb_content
+0:5 - 0:7                   basic_char
+0:5 - 0:7                     basic_unescaped ` y`
 0:7 - 0:7               issue: syntax_issue
 0:7 - 0:7                 incomplete_syntax
 0:7 - 0:7                   missing_ml_basic_string_close
@@ -209,10 +204,6 @@ a 	. "b.c" . 'd' = true
           (simple_key
             (quoted_key
               (basic_string
-                (basic_char
-                  (basic_unescaped))
-                (basic_char
-                  (basic_unescaped))
                 (basic_char
                   (basic_unescaped)))))
           (simple_key
@@ -569,7 +560,7 @@ a=1?x..y=2
 0:2  - 0:4            integer
 0:2  - 0:4              dec_int
 0:2  - 0:4                unsigned_dec_int
-0:2  - 0:3                  digit1_9 `1`
+0:2  - 0:3                  digit `1`
 0:3  - 0:4                  issue: syntax_issue
 0:3  - 0:4                    invalid_syntax
 0:3  - 0:4                      invalid_number `?`

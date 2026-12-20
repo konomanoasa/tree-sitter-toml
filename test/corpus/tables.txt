@@ -17,12 +17,9 @@ x = true
               (quoted_key
                 (basic_string
                   (basic_char
-                    (basic_unescaped))
-                  (basic_char
-                    (basic_unescaped))
-                  (basic_char
                     (basic_unescaped)))))))))
-    (comment))
+    (comment
+      (comment_text)))
   (newline)
   (expression
     (keyval
@@ -444,7 +441,8 @@ Comment inside table header
         issue: (syntax_issue
           (invalid_syntax
             (missing_std_table_close)))))
-    (comment))
+    (comment
+      (comment_text)))
   (newline)
   (expression
     issue: (syntax_issue

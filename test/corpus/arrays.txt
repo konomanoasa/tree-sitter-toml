@@ -20,17 +20,21 @@ false # last
         (array
           (array_values
             (newline)
-            (comment)
+            (comment
+              (comment_text))
             (newline)
             (val
               (boolean))
-            (comment)
+            (comment
+              (comment_text))
             (newline)
-            (comment)
+            (comment
+              (comment_text))
             (newline)
             (val
               (boolean))
-            (comment)
+            (comment
+              (comment_text))
             (newline))
           (newline))))))
 
@@ -117,7 +121,8 @@ a = [# empty
           (unquoted_key)))
       value: (val
         (array
-          (comment)
+          (comment
+            (comment_text))
           (newline))))))
 
 ==================
@@ -158,10 +163,8 @@ a = [[true], [1, "x", 07:32], []]
                       (local_time
                         (partial_time
                           (time_hour
-                            (digit)
                             (digit))
                           (time_minute
-                            (digit)
                             (digit)))))))))
             (val
               (array))))))))
@@ -824,7 +827,8 @@ a = [true # ]
           (array_values
             (val
               (boolean)))
-          (comment)
+          (comment
+            (comment_text))
           issue: (syntax_issue
             (incomplete_syntax
               (missing_array_close))))))))

@@ -19,8 +19,8 @@ struct Scanner {
 enum Base { DEC, HEX, OCT, BIN, NO_BASE };
 
 static const struct {
-  enum TokenType start;
-  enum TokenType invalid;
+  enum Token start;
+  enum Token invalid;
   unsigned minimum;
   unsigned maximum;
 } date_elements[] = {
@@ -37,6 +37,28 @@ static bool is_space(int32_t c) {
 
 static bool is_newline(int32_t c) {
   return c == '\r' || c == '\n';
+}
+
+static bool high_surrogate(int32_t c) {
+  return c >= 0xd800 && c <= 0xdbff;
+}
+
+static int32_t split_character(TSLexer *lexer, int32_t high) {
+  lexer->advance(lexer, false);
+  const int32_t low = lexer->lookahead;
+  if (low < 0xdc00 || low > 0xdfff) return high;
+  return 0x10000 + ((high - 0xd800) << 10) + (low - 0xdc00);
+}
+
+static bool take_pair(TSLexer *lexer) {
+  if (high_surrogate(split_character(lexer, lexer->lookahead))) return false;
+  lexer->advance(lexer, false);
+  return true;
+}
+
+static void take_character(TSLexer *lexer, int32_t c) {
+  if (high_surrogate(c)) take_pair(lexer);
+  else lexer->advance(lexer, false);
 }
 
 static bool is_invalid_encoding(int32_t c) {
@@ -97,8 +119,8 @@ static bool is_invalid_number_char(int32_t c, enum Base base) {
     (base != DEC || c != '.');
 }
 
-static enum TokenType base_token(enum TokenType decimal, enum Base base) {
-  return (enum TokenType)(decimal + base);
+static enum Token base_token(enum Token decimal, enum Base base) {
+  return (enum Token)(decimal + base);
 }
 
 static enum Base active_base(const bool *valid) {
@@ -114,7 +136,7 @@ static enum Base active_base(const bool *valid) {
 }
 
 static bool
-valid_base_token(const bool *valid, enum TokenType decimal, enum Base base) {
+valid_base_token(const bool *valid, enum Token decimal, enum Base base) {
   return base != NO_BASE && valid[base_token(decimal, base)];
 }
 
@@ -127,7 +149,7 @@ static bool valid_date_element_start(const bool *valid) {
     valid[TIME_SECOND_START];
 }
 
-static bool emit(TSLexer *lexer, const bool *valid, enum TokenType token) {
+static bool emit(TSLexer *lexer, const bool *valid, enum Token token) {
   if (!valid[token]) return false;
   lexer->result_symbol = token;
   if (!lexer->eof(lexer)) lexer->advance(lexer, false);
@@ -137,18 +159,18 @@ static bool emit(TSLexer *lexer, const bool *valid, enum TokenType token) {
 static bool emit_issue(
   TSLexer *lexer,
   const bool *valid,
-  enum TokenType invalid,
+  enum Token invalid,
   bool incomplete
 ) {
-  return emit(lexer, valid, (enum TokenType)(invalid + (incomplete ? 1 : 0)));
+  return emit(lexer, valid, (enum Token)(invalid + (incomplete ? 1 : 0)));
 }
 
 static bool
-emit_missing(TSLexer *lexer, const bool *valid, enum TokenType invalid) {
+emit_missing(TSLexer *lexer, const bool *valid, enum Token invalid) {
   return emit_issue(lexer, valid, invalid, lexer->eof(lexer));
 }
 
-static bool take(TSLexer *lexer, const bool *valid, enum TokenType token) {
+static bool take(TSLexer *lexer, const bool *valid, enum Token token) {
   lexer->advance(lexer, false);
   lexer->mark_end(lexer);
   return emit(lexer, valid, token);
@@ -216,11 +238,9 @@ static enum RejectedKey take_rejected_keys(TSLexer *lexer) {
       while (lexer->lookahead != quote) {
         if (quote == '"' && lexer->lookahead == '\\')
           lexer->advance(lexer, false);
-        if (
-          lexer->eof(lexer) ||
-          is_newline(lexer->lookahead) ||
-          is_invalid_encoding(lexer->lookahead)
-        )
+        int32_t c = lexer->lookahead;
+        if (high_surrogate(c)) c = split_character(lexer, c);
+        if (lexer->eof(lexer) || is_newline(c) || is_invalid_encoding(c))
           return NO_REJECTED_KEY;
         lexer->advance(lexer, false);
       }
@@ -318,7 +338,8 @@ static void end_rejected_digit_chain(
   if (scanner->rejected_key == NO_REJECTED_KEY) return;
   if (lexer->lookahead == '_') lexer->advance(lexer, false);
   if (!is_base_digit(lexer->lookahead, base)) return;
-  lexer->advance(lexer, false);
+  do lexer->advance(lexer, false);
+  while (is_base_digit(lexer->lookahead, base));
   end_rejected_chain(scanner, lexer);
 }
 
@@ -326,50 +347,51 @@ static bool emit_element_start(
   struct Scanner *scanner,
   TSLexer *lexer,
   const bool *valid,
-  enum TokenType token
+  enum Token token
 ) {
   if (!emit(lexer, valid, token)) return false;
   scanner->rejected_key = NO_REJECTED_KEY;
   return true;
 }
 
-static bool take_invalid_characters(
-  TSLexer *lexer,
-  const bool *valid,
-  enum TokenType token
-) {
+static bool
+take_invalid_characters(TSLexer *lexer, const bool *valid, enum Token token) {
+  int32_t c;
   do {
     lexer->advance(lexer, false);
+    lexer->mark_end(lexer);
+    c = lexer->lookahead;
+    if (token == INVALID_KEY_CHARACTER && high_surrogate(c))
+      c = split_character(lexer, c);
   } while (
     !lexer->eof(lexer) &&
-    (token == INVALID_KEY_CHARACTER ? is_invalid_key_char(lexer->lookahead)
-                                    : is_control(lexer->lookahead))
+    (token == INVALID_KEY_CHARACTER ? is_invalid_key_char(c) : is_control(c))
   );
-  lexer->mark_end(lexer);
   return emit(lexer, valid, token);
 }
 
-static bool
-take_encoding(TSLexer *lexer, const bool *valid, enum TokenType token) {
-  do {
-    lexer->advance(lexer, false);
-  } while (!lexer->eof(lexer) && is_invalid_encoding(lexer->lookahead));
-  lexer->mark_end(lexer);
+static bool end_encoding(TSLexer *lexer, const bool *valid, enum Token token) {
+  for (;;) {
+    lexer->mark_end(lexer);
+    const int32_t c = lexer->lookahead;
+    if (lexer->eof(lexer) || !is_invalid_encoding(c)) break;
+    if (!high_surrogate(c)) lexer->advance(lexer, false);
+    else if (take_pair(lexer)) break;
+  }
   return emit(lexer, valid, token);
 }
 
-static bool scan_decoding_failure(
-  TSLexer *lexer,
-  const bool *valid,
-  enum Base base,
-  bool trailing_junk
-) {
+static bool take_encoding(TSLexer *lexer, const bool *valid, enum Token token) {
+  lexer->advance(lexer, false);
+  return end_encoding(lexer, valid, token);
+}
+
+static enum Token
+decoding_failure(const bool *valid, enum Base base, bool trailing_junk) {
   if (valid_base_token(valid, INVALID_DEC_ENCODING, base))
-    return take_encoding(lexer, valid, base_token(INVALID_DEC_ENCODING, base));
-  const enum TokenType token = valid[UNEXPECTED_ENCODING] || trailing_junk
-    ? UNEXPECTED_ENCODING
-    : INVALID_ENCODING;
-  return valid[token] && take_encoding(lexer, valid, token);
+    return base_token(INVALID_DEC_ENCODING, base);
+  return valid[UNEXPECTED_ENCODING] || trailing_junk ? UNEXPECTED_ENCODING
+                                                     : INVALID_ENCODING;
 }
 
 static enum Step
@@ -386,31 +408,28 @@ scan_invalid_text(TSLexer *lexer, const bool *valid, int32_t c) {
   return STEP_NEXT;
 }
 
-static bool scan_broken_comment(TSLexer *lexer, const bool *valid) {
-  bool invalid = false;
-  while (!lexer->eof(lexer) && !is_newline(lexer->lookahead)) {
-    if (is_invalid_encoding(lexer->lookahead) || is_control(lexer->lookahead))
-      invalid = true;
-    lexer->advance(lexer, false);
-  }
-  return invalid && emit(lexer, valid, BROKEN_COMMENT_START);
-}
-
 static bool scan_comment_body(TSLexer *lexer, const bool *valid, int32_t c) {
-  const enum Step result = scan_invalid_text(lexer, valid, c);
-  if (result != STEP_NEXT) return result == STEP_ACCEPT;
+  if (!high_surrogate(c)) {
+    const enum Step result = scan_invalid_text(lexer, valid, c);
+    if (result != STEP_NEXT) return result == STEP_ACCEPT;
+  }
   if (lexer->eof(lexer) || is_newline(c))
     return emit(lexer, valid, COMMENT_END);
-  do {
-    lexer->advance(lexer, false);
+  bool content = false;
+  while (!lexer->eof(lexer) && !is_newline(c) && !is_control(c)) {
+    if (high_surrogate(c)) {
+      if (!take_pair(lexer)) {
+        if (content) break;
+        return end_encoding(lexer, valid, INVALID_ENCODING);
+      }
+    } else {
+      if (is_invalid_encoding(c)) break;
+      lexer->advance(lexer, false);
+    }
+    content = true;
+    lexer->mark_end(lexer);
     c = lexer->lookahead;
-  } while (
-    !lexer->eof(lexer) &&
-    !is_newline(c) &&
-    !is_control(c) &&
-    !is_invalid_encoding(c)
-  );
-  lexer->mark_end(lexer);
+  }
   return emit(lexer, valid, COMMENT_TEXT);
 }
 
@@ -425,7 +444,7 @@ static bool scan_partial_pair(
   TSLexer *lexer,
   const bool *valid,
   int32_t second,
-  enum TokenType invalid
+  enum Token invalid
 ) {
   lexer->advance(lexer, false);
   if (lexer->lookahead == second) return false;
@@ -451,21 +470,26 @@ scan_hex_escape(TSLexer *lexer, const bool *valid, unsigned remaining) {
   const uint64_t upper = lower | ((UINT64_C(1) << (remaining * 4)) - 1);
   const bool completable =
     lower <= 0x10ffff && !(lower >= 0xd800 && upper <= 0xdfff);
-  if (completable && is_invalid_encoding(lexer->lookahead))
-    return emit(lexer, valid, ESCAPE_PREFIX);
+  const bool end = lexer->eof(lexer);
+  const int32_t c = lexer->lookahead;
   lexer->mark_end(lexer);
-  return emit_issue(
-    lexer,
-    valid,
-    INVALID_ESCAPE,
-    lexer->eof(lexer) && completable
-  );
+  if (
+    completable &&
+    (high_surrogate(c) ? !take_pair(lexer) : is_invalid_encoding(c))
+  )
+    return false;
+  return emit_issue(lexer, valid, INVALID_ESCAPE, end && completable);
 }
 
 static bool scan_escape(TSLexer *lexer, const bool *valid) {
   lexer->advance(lexer, false);
   const int32_t c = lexer->lookahead;
-  if (is_invalid_encoding(c)) return emit(lexer, valid, ESCAPE_PREFIX);
+  if (high_surrogate(c)) {
+    if (!take_pair(lexer)) return false;
+    lexer->mark_end(lexer);
+    return emit(lexer, valid, INVALID_ESCAPE);
+  }
+  if (is_invalid_encoding(c)) return false;
   if (
     c == '"' ||
     c == '\\' ||
@@ -515,7 +539,6 @@ static bool scan_quote(TSLexer *lexer, const bool *valid, int32_t quote) {
 
 static bool in_string_body(const bool *valid) {
   return valid[INVALID_ESCAPE] ||
-    valid[ESCAPE_PREFIX] ||
     valid[INVALID_UNICODE_ESCAPE] ||
     valid[MLB_QUOTE] ||
     valid[MLL_QUOTE] ||
@@ -544,7 +567,7 @@ static bool scan_string_body(TSLexer *lexer, const bool *valid, int32_t c) {
       emit(lexer, valid, MISSING_ML_LITERAL_STRING_CLOSE));
 }
 
-static enum TokenType value_start_token(bool date, bool floating) {
+static enum Token value_start_token(bool date, bool floating) {
   return date ? DATE_START : floating ? FLOAT_START : INTEGER_START;
 }
 
@@ -552,22 +575,19 @@ static bool scan_number_start(TSLexer *lexer, const bool *valid) {
   const int32_t first = lexer->lookahead;
   const bool sign = first == '+' || first == '-';
   const bool keyval = valid[INVALID_MISSING_VALUE] || keyval_may_follow(valid);
-  bool radix = false, floating = first == '.', date = false;
+  bool floating = first == '.', date = false;
   bool initial_digits = true, word = false, digit = false;
   bool key = false, separator = false;
   int32_t previous = 0;
   unsigned length = 0;
-  while (
-    !lexer->eof(lexer) &&
-    !is_invalid_encoding(lexer->lookahead) &&
-    !is_scalar_boundary(lexer->lookahead)
-  ) {
-    const int32_t c = lexer->lookahead;
+  int32_t c = first;
+  while (!lexer->eof(lexer) && !is_scalar_boundary(c)) {
+    if (high_surrogate(c)) c = split_character(lexer, c);
+    if (is_invalid_encoding(c)) break;
     const bool special = sign && length == 1 && (c == 'i' || c == 'n');
     if (length == 1 && first == '0' && (c == 'x' || c == 'o' || c == 'b'))
-      radix = true;
+      return emit(lexer, valid, RADIX_START);
     if (
-      !radix &&
       length > 0 &&
       is_alpha(c) &&
       !special &&
@@ -584,7 +604,7 @@ static bool scan_number_start(TSLexer *lexer, const bool *valid) {
     if (c == '=' && (key || is_digit(previous))) break;
     if (key && (is_digit(c) ? separator : !is_key_char(c) && c != '.'))
       key = false;
-    if (!radix && (c == '.' || special)) floating = true;
+    if (c == '.' || special) floating = true;
     if (initial_digits && length > 0 && (c == ':' || (length == 4 && c == '-')))
       date = true;
     if (!is_digit(c)) initial_digits = false;
@@ -595,7 +615,6 @@ static bool scan_number_start(TSLexer *lexer, const bool *valid) {
       !key &&
       digit &&
       !floating &&
-      !radix &&
       !date &&
       (c == '-' || (c == '_' && is_digit(previous)));
     key = key || key_start;
@@ -603,21 +622,25 @@ static bool scan_number_start(TSLexer *lexer, const bool *valid) {
     previous = c;
     lexer->advance(lexer, false);
     if (length < 5) length++;
+    c = lexer->lookahead;
   }
-  if (key && keyval_ahead(lexer, true, previous != '.')) floating = false;
+  const bool lone = high_surrogate(c);
+  if (key && !lone && keyval_ahead(lexer, true, previous != '.'))
+    floating = false;
   if (
     first == '0' &&
     initial_digits &&
     length >= 2 &&
     length <= 4 &&
+    !lone &&
     lexer->eof(lexer)
   )
     return emit(lexer, valid, INCOMPLETE_NUMERIC_VALUE);
   return emit(lexer, valid, value_start_token(date, floating));
 }
 
-static bool scan_word_value(TSLexer *lexer, const bool *valid) {
-  const int32_t first = lexer->lookahead;
+static bool scan_word_value(TSLexer *lexer, const bool *valid, int32_t c) {
+  const int32_t first = c;
   const char *const word = first == 't' ? "true"
     : first == 'f'                      ? "false"
     : first == 'i'                      ? "inf"
@@ -626,19 +649,23 @@ static bool scan_word_value(TSLexer *lexer, const bool *valid) {
   unsigned position = 0;
   bool prefix = word[0] != '\0';
   while (
-    !lexer->eof(lexer) &&
-    !is_invalid_encoding(lexer->lookahead) &&
-    !is_scalar_boundary(lexer->lookahead)
+    !lexer->eof(lexer) && !is_invalid_encoding(c) && !is_scalar_boundary(c)
   ) {
-    if (!word[position] || lexer->lookahead != word[position]) prefix = false;
+    if (!word[position] || c != word[position]) prefix = false;
     if (word[position]) position++;
     lexer->advance(lexer, false);
     if (prefix && !word[position])
       return first == 'i' || first == 'n' ? emit(lexer, valid, FLOAT_START)
                                           : false;
+    c = lexer->lookahead;
+    if (high_surrogate(c)) {
+      lexer->mark_end(lexer);
+      c = split_character(lexer, c);
+    }
   }
-  lexer->mark_end(lexer);
-  const bool incomplete = prefix && lexer->eof(lexer);
+  const bool lone = high_surrogate(c);
+  if (!lone) lexer->mark_end(lexer);
+  const bool incomplete = prefix && !lone && lexer->eof(lexer);
   return emit_issue(
     lexer,
     valid,
@@ -661,7 +688,7 @@ static enum Step scan_value_start(
   if (!scalar && !special_float) return STEP_NEXT;
   if (is_digit(c) || c == '+' || c == '-' || c == '.')
     return decide(scan_number_start(lexer, valid));
-  return decide(scan_word_value(lexer, valid));
+  return decide(scan_word_value(lexer, valid, c));
 }
 
 static bool scan_digits_marker(
@@ -695,7 +722,14 @@ static void take_number_junk(
   bool previous_key = word;
   scanner->word_continuation = false;
   while (!lexer->eof(lexer)) {
-    const int32_t c = lexer->lookahead;
+    int32_t c = lexer->lookahead;
+    if (high_surrogate(c)) {
+      c = split_character(lexer, c);
+      if (high_surrogate(c)) {
+        update_rejected_key(scanner, NO_REJECTED_KEY);
+        return;
+      }
+    }
     if (
       is_key_char(c) &&
       !is_base_digit(c, base) &&
@@ -729,16 +763,16 @@ static bool take_invalid_digits(
   struct Scanner *scanner,
   TSLexer *lexer,
   const bool *valid,
-  enum Base base
+  enum Base base,
+  int32_t c
 ) {
-  const int32_t first = lexer->lookahead;
   update_rejected_key(
     scanner,
-    is_key_char(first) ? REJECTED_KEY_CONTINUATION : REJECTED_KEY
+    is_key_char(c) ? REJECTED_KEY_CONTINUATION : REJECTED_KEY
   );
-  lexer->advance(lexer, false);
+  take_character(lexer, c);
   lexer->mark_end(lexer);
-  take_number_junk(scanner, lexer, base, is_key_char(first) && first != '_');
+  take_number_junk(scanner, lexer, base, is_key_char(c) && c != '_');
   return emit(lexer, valid, base_token(INVALID_DEC_DIGIT, base));
 }
 
@@ -810,7 +844,7 @@ static bool continue_number(
   enum Base base,
   int32_t c
 ) {
-  const enum TokenType continuation = base_token(DEC_CONTINUATION, base);
+  const enum Token continuation = base_token(DEC_CONTINUATION, base);
   if (c == '_') {
     lexer->advance(lexer, false);
     if (is_base_digit(lexer->lookahead, base)) {
@@ -851,10 +885,11 @@ static enum Step scan_value_continuation(
   int32_t c,
   bool trailing_junk
 ) {
+  const bool end = lexer->eof(lexer);
   const bool radix_digits =
     base != DEC && valid_base_token(valid, INVALID_DEC_DIGIT, base);
   if (
-    (lexer->eof(lexer) ||
+    (end ||
       is_scalar_boundary(c) ||
       ((c == '.' || c == 'e' || c == 'E') && !radix_digits)) &&
     emit_missing(lexer, valid, INVALID_MISSING_DIGITS)
@@ -866,17 +901,17 @@ static enum Step scan_value_continuation(
     if (valid[INVALID_CHARACTER] && !trailing_junk)
       return decide(take(lexer, valid, INVALID_CHARACTER));
   }
-  if (
-    valid_base_token(valid, INVALID_DEC_CONTINUATION, base) &&
-    continue_invalid_digits(scanner, lexer, valid, base, c)
-  )
-    return STEP_ACCEPT;
+  if (valid_base_token(valid, INVALID_DEC_CONTINUATION, base)) {
+    if (high_surrogate(c)) c = split_character(lexer, c);
+    if (continue_invalid_digits(scanner, lexer, valid, base, c))
+      return STEP_ACCEPT;
+  }
   scanner->word_continuation = false;
   if (valid_base_token(valid, DEC_JUNK_CONTINUATION, base))
     return decide(continue_number_junk(scanner, lexer, valid, base, c));
   if (
     valid_base_token(valid, DEC_CONTINUATION, base) &&
-    !lexer->eof(lexer) &&
+    !end &&
     !is_scalar_boundary(c)
   )
     return decide(continue_number(scanner, lexer, valid, base, c));
@@ -893,11 +928,10 @@ static enum Step scan_control_character(
 ) {
   if (lexer->eof(lexer) || !is_control(c)) return STEP_NEXT;
   if (valid_base_token(valid, INVALID_DEC_DIGIT, base))
-    return decide(take_invalid_digits(scanner, lexer, valid, base));
-  const enum TokenType token = valid[INVALID_KEY_CHARACTER]
-    ? INVALID_KEY_CHARACTER
-    : valid[INVALID_CHARACTER] && !trailing_junk ? INVALID_CHARACTER
-                                                 : UNEXPECTED_CHARACTER;
+    return decide(take_invalid_digits(scanner, lexer, valid, base, c));
+  const enum Token token = valid[INVALID_KEY_CHARACTER] ? INVALID_KEY_CHARACTER
+    : valid[INVALID_CHARACTER] && !trailing_junk        ? INVALID_CHARACTER
+                                                        : UNEXPECTED_CHARACTER;
   if (!valid[token]) return STEP_NEXT;
   return decide(take_invalid_characters(lexer, valid, token));
 }
@@ -928,7 +962,7 @@ static bool take_separator_run(
   const bool *valid,
   enum Base base
 ) {
-  const enum TokenType invalid = base_token(INVALID_DEC_DIGIT, base);
+  const enum Token invalid = base_token(INVALID_DEC_DIGIT, base);
   unsigned count = 0;
   do {
     lexer->advance(lexer, false);
@@ -969,7 +1003,7 @@ static enum Step scan_number_element(
     !is_base_digit(c, base) &&
     !(c == '_' && valid[INCOMPLETE_NUMBER])
   )
-    return decide(take_invalid_digits(scanner, lexer, valid, base));
+    return decide(take_invalid_digits(scanner, lexer, valid, base, c));
   if (c == '_' && valid[INCOMPLETE_NUMBER])
     return decide(take_separator_run(scanner, lexer, valid, base));
   return STEP_NEXT;
@@ -1077,7 +1111,7 @@ static bool emit_missing_close(
   uint32_t *count,
   TSLexer *lexer,
   const bool *valid,
-  enum TokenType token
+  enum Token token
 ) {
   if (!emit_missing(lexer, valid, token)) return false;
   if (*count) --*count;
@@ -1130,7 +1164,7 @@ static enum Step scan_closer(
 ) {
   const bool array = c == ']';
   uint32_t *opened = array ? &scanner->arrays : &scanner->inline_tables;
-  const enum TokenType close = array ? ARRAY_CLOSE : INLINE_TABLE_CLOSE;
+  const enum Token close = array ? ARRAY_CLOSE : INLINE_TABLE_CLOSE;
   if (valid[close]) {
     if (*opened) --*opened;
     return decide(take(lexer, valid, close));
@@ -1162,7 +1196,7 @@ static enum Step scan_opener(
   if (valid[UNEXPECTED_VALUE])
     return decide(!spaced && emit(lexer, valid, UNEXPECTED_VALUE));
   const bool array = c == '[';
-  const enum TokenType open = array ? ARRAY_OPEN : INLINE_TABLE_OPEN;
+  const enum Token open = array ? ARRAY_OPEN : INLINE_TABLE_OPEN;
   if (!valid[open]) return STEP_NEXT;
   if (spaced) return STEP_REJECT;
   ++*(array ? &scanner->arrays : &scanner->inline_tables);
@@ -1270,7 +1304,7 @@ static bool take_unexpected_character(
     update_rejected_key(scanner, take_rejected_keys(lexer));
   } else {
     update_rejected_key(scanner, REJECTED_KEY);
-    lexer->advance(lexer, false);
+    take_character(lexer, c);
     lexer->mark_end(lexer);
   }
   end_rejected_chain(scanner, lexer);
@@ -1281,11 +1315,15 @@ static bool scan_after_layout(
   struct Scanner *scanner,
   TSLexer *lexer,
   const bool *valid,
-  enum Base base
+  enum Base base,
+  int32_t c
 ) {
-  const bool spaced = advance_spaces(lexer, true);
-  lexer->mark_end(lexer);
-  const int32_t c = lexer->lookahead;
+  const bool spaced = is_space(c);
+  if (spaced) {
+    advance_spaces(lexer, true);
+    lexer->mark_end(lexer);
+    c = lexer->lookahead;
+  }
   continue_rejected_key(scanner, c, spaced);
   const bool end = lexer->eof(lexer) || is_newline(c);
 
@@ -1318,10 +1356,12 @@ static bool scan_after_layout(
   if (
     !end &&
     (valid[UNEXPECTED_CHARACTER_START] ||
-      (!spaced && valid[UNEXPECTED_CHARACTER_CONTINUATION])) &&
-    starts_junk(scanner, valid, c, number_continuation)
-  )
-    return scan_junk_start(scanner, lexer, valid, c, spaced);
+      (!spaced && valid[UNEXPECTED_CHARACTER_CONTINUATION]))
+  ) {
+    if (high_surrogate(c)) c = split_character(lexer, c);
+    if (starts_junk(scanner, valid, c, number_continuation))
+      return scan_junk_start(scanner, lexer, valid, c, spaced);
+  }
   if (!end && valid[UNEXPECTED_CHARACTER])
     return take_unexpected_character(scanner, lexer, valid, c);
   if (
@@ -1385,11 +1425,18 @@ bool tree_sitter_toml_external_scanner_scan(
   struct Scanner *scanner = payload;
   if (!scanner || valid[ERROR_SENTINEL]) return false;
   const enum Base base = active_base(valid);
-  const bool value_start =
-    valid[INTEGER_START] || valid[FLOAT_START] || valid[DATE_START];
+  const bool value_start = valid[INTEGER_START] ||
+    valid[RADIX_START] ||
+    valid[FLOAT_START] ||
+    valid[DATE_START];
   resume_rejected_key(scanner, lexer, valid, value_start, base != NO_BASE);
-  const int32_t c = lexer->lookahead;
+  int32_t c = lexer->lookahead;
   lexer->mark_end(lexer);
+  if (valid[SUPPLEMENTARY_CHARACTER] && high_surrogate(c)) {
+    if (!take_pair(lexer)) return end_encoding(lexer, valid, INVALID_ENCODING);
+    lexer->mark_end(lexer);
+    return emit(lexer, valid, SUPPLEMENTARY_CHARACTER);
+  }
   if (in_string_body(valid)) return scan_string_body(lexer, valid, c);
   if (valid[COMMENT_TEXT] || valid[COMMENT_END])
     return scan_comment_body(lexer, valid, c);
@@ -1399,13 +1446,15 @@ bool tree_sitter_toml_external_scanner_scan(
 
   if (scan_digits_marker(scanner, lexer, valid, base, c)) return true;
   if (
-    is_invalid_encoding(c) &&
-    !valid_base_token(valid, DEC_CONTINUATION, base) &&
-    scan_decoding_failure(lexer, valid, base, trailing_junk)
-  )
-    return true;
-  if (c == '#' && valid[BROKEN_COMMENT_START])
-    return scan_broken_comment(lexer, valid);
+    is_invalid_encoding(c) && !valid_base_token(valid, DEC_CONTINUATION, base)
+  ) {
+    const enum Token token = decoding_failure(valid, base, trailing_junk);
+    if (valid[token]) {
+      if (!high_surrogate(c)) return take_encoding(lexer, valid, token);
+      c = split_character(lexer, c);
+      if (high_surrogate(c)) return end_encoding(lexer, valid, token);
+    }
+  }
   if (valid[BLANK_LINE] && is_space(c)) return scan_blank_line(lexer, valid);
 
   enum Step result = scan_date_time(scanner, lexer, valid, c);
@@ -1428,5 +1477,5 @@ bool tree_sitter_toml_external_scanner_scan(
     return take_invalid_characters(lexer, valid, INVALID_KEY_CHARACTER);
   if (c == '\r' && valid[INVALID_LINE_ENDING])
     return scan_partial_pair(lexer, valid, '\n', INVALID_LINE_ENDING);
-  return scan_after_layout(scanner, lexer, valid, base);
+  return scan_after_layout(scanner, lexer, valid, base, c);
 }

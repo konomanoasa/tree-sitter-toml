@@ -139,6 +139,11 @@
     }
   },
   {
+    "type": "basic_unescaped",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "bin_int",
     "named": true,
     "fields": {
@@ -200,7 +205,7 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": true,
       "types": [
         {
@@ -226,7 +231,7 @@
       }
     },
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": false,
       "types": [
         {
@@ -252,7 +257,7 @@
       }
     },
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": false,
       "types": [
         {
@@ -316,11 +321,6 @@
     }
   },
   {
-    "type": "digit",
-    "named": true,
-    "fields": {}
-  },
-  {
     "type": "dotted_key",
     "named": true,
     "fields": {
@@ -347,32 +347,6 @@
     }
   },
   {
-    "type": "escape_seq_char",
-    "named": true,
-    "fields": {
-      "issue": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "syntax_issue",
-            "named": true
-          }
-        ]
-      }
-    },
-    "children": {
-      "multiple": true,
-      "required": false,
-      "types": [
-        {
-          "type": "hexdig",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
     "type": "escaped",
     "named": true,
     "fields": {
@@ -392,7 +366,7 @@
       "required": false,
       "types": [
         {
-          "type": "escape_seq_char",
+          "type": "hexdig",
           "named": true
         }
       ]
@@ -643,11 +617,6 @@
     }
   },
   {
-    "type": "hexdig",
-    "named": true,
-    "fields": {}
-  },
-  {
     "type": "incomplete_syntax",
     "named": true,
     "fields": {},
@@ -843,7 +812,7 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": true,
       "types": [
         {
@@ -1035,7 +1004,7 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": false,
       "types": [
         {
@@ -1099,6 +1068,11 @@
         ]
       }
     }
+  },
+  {
+    "type": "literal_char",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "literal_string",
@@ -1308,10 +1282,6 @@
         {
           "type": "mlb_content",
           "named": true
-        },
-        {
-          "type": "mlb_quotes",
-          "named": true
         }
       ]
     }
@@ -1367,10 +1337,6 @@
       "types": [
         {
           "type": "mll_content",
-          "named": true
-        },
-        {
-          "type": "mll_quotes",
           "named": true
         }
       ]
@@ -1445,11 +1411,6 @@
     }
   },
   {
-    "type": "mlb_quotes",
-    "named": true,
-    "fields": {}
-  },
-  {
     "type": "mll_content",
     "named": true,
     "fields": {},
@@ -1467,11 +1428,6 @@
         }
       ]
     }
-  },
-  {
-    "type": "mll_quotes",
-    "named": true,
-    "fields": {}
   },
   {
     "type": "oct_int",
@@ -1737,7 +1693,7 @@
       }
     },
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": false,
       "types": [
         {
@@ -1763,7 +1719,7 @@
       }
     },
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": false,
       "types": [
         {
@@ -1834,7 +1790,7 @@
       }
     },
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": false,
       "types": [
         {
@@ -1860,7 +1816,7 @@
       }
     },
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": false,
       "types": [
         {
@@ -1988,10 +1944,6 @@
         {
           "type": "digit",
           "named": true
-        },
-        {
-          "type": "digit1_9",
-          "named": true
         }
       ]
     }
@@ -2085,6 +2037,10 @@
     "named": false
   },
   {
+    "type": "#",
+    "named": false
+  },
+  {
     "type": "'",
     "named": false
   },
@@ -2137,10 +2093,6 @@
     "named": false
   },
   {
-    "type": "U",
-    "named": false
-  },
-  {
     "type": "Z",
     "named": false
   },
@@ -2157,6 +2109,18 @@
     "named": false
   },
   {
+    "type": "\\U",
+    "named": false
+  },
+  {
+    "type": "\\u",
+    "named": false
+  },
+  {
+    "type": "\\x",
+    "named": false
+  },
+  {
     "type": "]",
     "named": false
   },
@@ -2169,15 +2133,11 @@
     "named": false
   },
   {
-    "type": "b",
-    "named": false
-  },
-  {
-    "type": "basic_unescaped",
+    "type": "comment_text",
     "named": true
   },
   {
-    "type": "comment_text",
+    "type": "digit",
     "named": true
   },
   {
@@ -2189,15 +2149,7 @@
     "named": true
   },
   {
-    "type": "digit1_9",
-    "named": true
-  },
-  {
     "type": "e",
-    "named": false
-  },
-  {
-    "type": "f",
     "named": false
   },
   {
@@ -2205,15 +2157,11 @@
     "named": false
   },
   {
-    "type": "inf",
-    "named": false
-  },
-  {
-    "type": "literal_char",
+    "type": "hexdig",
     "named": true
   },
   {
-    "type": "n",
+    "type": "inf",
     "named": false
   },
   {
@@ -2225,10 +2173,6 @@
     "named": true
   },
   {
-    "type": "r",
-    "named": false
-  },
-  {
     "type": "t",
     "named": false
   },
@@ -2237,16 +2181,8 @@
     "named": false
   },
   {
-    "type": "u",
-    "named": false
-  },
-  {
     "type": "unquoted_key",
     "named": true
-  },
-  {
-    "type": "x",
-    "named": false
   },
   {
     "type": "z",

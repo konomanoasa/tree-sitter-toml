@@ -135,7 +135,6 @@ function parseInput(
   }
 }
 
-// The CLI returns only the final CST.
 function* parseHistory(source, edits, options = {}) {
   let initial = Buffer.from(source);
   let current = initial;

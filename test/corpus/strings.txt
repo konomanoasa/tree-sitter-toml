@@ -13,13 +13,6 @@ a = 'C:\x "y"'
       value: (val
         (string
           (literal_string
-            (literal_char)
-            (literal_char)
-            (literal_char)
-            (literal_char)
-            (literal_char)
-            (literal_char)
-            (literal_char)
             (literal_char)))))))
 
 ==================
@@ -42,11 +35,8 @@ a="\xFF"
 0:2 - 0:3               "\""
 0:3 - 0:7               basic_char
 0:3 - 0:7                 escaped
-0:3 - 0:4                   "\\"
-0:4 - 0:7                   escape_seq_char
-0:4 - 0:5                     "x"
-0:5 - 0:6                     hexdig `F`
-0:6 - 0:7                     hexdig `F`
+0:3 - 0:5                   "\\x"
+0:5 - 0:7                   hexdig `FF`
 0:7 - 0:8               "\""
 
 ==================
@@ -69,13 +59,8 @@ a="\uD7FF"
 0:2  - 0:3                "\""
 0:3  - 0:9                basic_char
 0:3  - 0:9                  escaped
-0:3  - 0:4                    "\\"
-0:4  - 0:9                    escape_seq_char
-0:4  - 0:5                      "u"
-0:5  - 0:6                      hexdig `D`
-0:6  - 0:7                      hexdig `7`
-0:7  - 0:8                      hexdig `F`
-0:8  - 0:9                      hexdig `F`
+0:3  - 0:5                    "\\u"
+0:5  - 0:9                    hexdig `D7FF`
 0:9  - 0:10               "\""
 
 ==================
@@ -98,13 +83,8 @@ a="\uE000"
 0:2  - 0:3                "\""
 0:3  - 0:9                basic_char
 0:3  - 0:9                  escaped
-0:3  - 0:4                    "\\"
-0:4  - 0:9                    escape_seq_char
-0:4  - 0:5                      "u"
-0:5  - 0:6                      hexdig `E`
-0:6  - 0:7                      hexdig `0`
-0:7  - 0:8                      hexdig `0`
-0:8  - 0:9                      hexdig `0`
+0:3  - 0:5                    "\\u"
+0:5  - 0:9                    hexdig `E000`
 0:9  - 0:10               "\""
 
 ==================
@@ -127,17 +107,8 @@ a="\U0010FFFF"
 0:2  - 0:3                "\""
 0:3  - 0:13               basic_char
 0:3  - 0:13                 escaped
-0:3  - 0:4                    "\\"
-0:4  - 0:13                   escape_seq_char
-0:4  - 0:5                      "U"
-0:5  - 0:6                      hexdig `0`
-0:6  - 0:7                      hexdig `0`
-0:7  - 0:8                      hexdig `1`
-0:8  - 0:9                      hexdig `0`
-0:9  - 0:10                     hexdig `F`
-0:10 - 0:11                     hexdig `F`
-0:11 - 0:12                     hexdig `F`
-0:12 - 0:13                     hexdig `F`
+0:3  - 0:5                    "\\U"
+0:5  - 0:13                   hexdig `0010FFFF`
 0:13 - 0:14               "\""
 
 ==================
@@ -158,63 +129,33 @@ a = "日本🌿	\b\t\n\f\r\e\"\\\x00\xFF\u0041\U0001F33F"
             (basic_char
               (basic_unescaped))
             (basic_char
-              (basic_unescaped))
+              (escaped))
             (basic_char
-              (basic_unescaped))
+              (escaped))
             (basic_char
-              (basic_unescaped))
+              (escaped))
             (basic_char
-              (escaped
-                (escape_seq_char)))
+              (escaped))
             (basic_char
-              (escaped
-                (escape_seq_char)))
+              (escaped))
             (basic_char
-              (escaped
-                (escape_seq_char)))
+              (escaped))
             (basic_char
-              (escaped
-                (escape_seq_char)))
+              (escaped))
+            (basic_char
+              (escaped))
             (basic_char
               (escaped
-                (escape_seq_char)))
+                (hexdig)))
             (basic_char
               (escaped
-                (escape_seq_char)))
+                (hexdig)))
             (basic_char
               (escaped
-                (escape_seq_char)))
+                (hexdig)))
             (basic_char
               (escaped
-                (escape_seq_char)))
-            (basic_char
-              (escaped
-                (escape_seq_char
-                  (hexdig)
-                  (hexdig))))
-            (basic_char
-              (escaped
-                (escape_seq_char
-                  (hexdig)
-                  (hexdig))))
-            (basic_char
-              (escaped
-                (escape_seq_char
-                  (hexdig)
-                  (hexdig)
-                  (hexdig)
-                  (hexdig))))
-            (basic_char
-              (escaped
-                (escape_seq_char
-                  (hexdig)
-                  (hexdig)
-                  (hexdig)
-                  (hexdig)
-                  (hexdig)
-                  (hexdig)
-                  (hexdig)
-                  (hexdig))))))))))
+                (hexdig)))))))))
 
 ==================
 Unknown escape
@@ -274,24 +215,9 @@ a = """one\ two
               (mlb_content
                 (basic_char
                   (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
               issue: (syntax_issue
                 (invalid_syntax
                   (invalid_escape)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
               (mlb_content
                 (basic_char
                   (basic_unescaped)))
@@ -465,26 +391,9 @@ a = """one"two"""
 0:4  - 0:17             ml_basic_string
 0:4  - 0:7                "\"\"\""
 0:7  - 0:14               ml_basic_body
-0:7  - 0:8                  mlb_content
-0:7  - 0:8                    basic_char
-0:7  - 0:8                      basic_unescaped `o`
-0:8  - 0:9                  mlb_content
-0:8  - 0:9                    basic_char
-0:8  - 0:9                      basic_unescaped `n`
-0:9  - 0:10                 mlb_content
-0:9  - 0:10                   basic_char
-0:9  - 0:10                     basic_unescaped `e`
-0:10 - 0:11                 mlb_quotes
-0:10 - 0:11                   "\""
-0:11 - 0:12                 mlb_content
-0:11 - 0:12                   basic_char
-0:11 - 0:12                     basic_unescaped `t`
-0:12 - 0:13                 mlb_content
-0:12 - 0:13                   basic_char
-0:12 - 0:13                     basic_unescaped `w`
-0:13 - 0:14                 mlb_content
-0:13 - 0:14                   basic_char
-0:13 - 0:14                     basic_unescaped `o`
+0:7  - 0:14                 mlb_content
+0:7  - 0:14                   basic_char
+0:7  - 0:14                     basic_unescaped `one\"two`
 0:14 - 0:17               "\"\"\""
 0:17 - 1:0      newline
 0:17 - 0:18       `\n`
@@ -509,20 +418,8 @@ a = '''one'two'''
 0:4  - 0:17             ml_literal_string
 0:4  - 0:7                "'''"
 0:7  - 0:14               ml_literal_body
-0:7  - 0:8                  mll_content
-0:7  - 0:8                    literal_char `o`
-0:8  - 0:9                  mll_content
-0:8  - 0:9                    literal_char `n`
-0:9  - 0:10                 mll_content
-0:9  - 0:10                   literal_char `e`
-0:10 - 0:11                 mll_quotes
-0:10 - 0:11                   "'"
-0:11 - 0:12                 mll_content
-0:11 - 0:12                   literal_char `t`
-0:12 - 0:13                 mll_content
-0:12 - 0:13                   literal_char `w`
-0:13 - 0:14                 mll_content
-0:13 - 0:14                   literal_char `o`
+0:7  - 0:14                 mll_content
+0:7  - 0:14                   literal_char `one'two`
 0:14 - 0:17               "'''"
 0:17 - 1:0      newline
 0:17 - 0:18       `\n`
@@ -550,24 +447,9 @@ a = """one \
                 (basic_char
                   (basic_unescaped)))
               (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
                 (mlb_escaped_nl
                   (newline)
                   (newline)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
               (mlb_content
                 (basic_char
                   (basic_unescaped)))
@@ -594,21 +476,7 @@ one ''two''''
             (newline)
             (ml_literal_body
               (mll_content
-                (literal_char))
-              (mll_content
-                (literal_char))
-              (mll_content
-                (literal_char))
-              (mll_content
-                (literal_char))
-              (mll_quotes)
-              (mll_content
-                (literal_char))
-              (mll_content
-                (literal_char))
-              (mll_content
-                (literal_char))
-              (mll_quotes))))))))
+                (literal_char)))))))))
 
 ==================
 CRLF inside multiline basic string
@@ -633,27 +501,15 @@ two"""
 0:7 - 1:0               newline
 0:7 - 0:9                 `\r\n`
 1:0 - 2:3               ml_basic_body
-1:0 - 1:1                 mlb_content
-1:0 - 1:1                   basic_char
-1:0 - 1:1                     basic_unescaped `o`
-1:1 - 1:2                 mlb_content
-1:1 - 1:2                   basic_char
-1:1 - 1:2                     basic_unescaped `n`
-1:2 - 1:3                 mlb_content
-1:2 - 1:3                   basic_char
-1:2 - 1:3                     basic_unescaped `e`
+1:0 - 1:3                 mlb_content
+1:0 - 1:3                   basic_char
+1:0 - 1:3                     basic_unescaped `one`
 1:3 - 2:0                 mlb_content
 1:3 - 2:0                   newline
 1:3 - 1:5                     `\r\n`
-2:0 - 2:1                 mlb_content
-2:0 - 2:1                   basic_char
-2:0 - 2:1                     basic_unescaped `t`
-2:1 - 2:2                 mlb_content
-2:1 - 2:2                   basic_char
-2:1 - 2:2                     basic_unescaped `w`
-2:2 - 2:3                 mlb_content
-2:2 - 2:3                   basic_char
-2:2 - 2:3                     basic_unescaped `o`
+2:0 - 2:3                 mlb_content
+2:0 - 2:3                   basic_char
+2:0 - 2:3                     basic_unescaped `two`
 2:3 - 2:6               "\"\"\""
 
 ==================
@@ -679,47 +535,7 @@ one "two" ""three"""""
                 (newline))
               (mlb_content
                 (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_quotes)
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_quotes)
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_quotes)
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_content
-                (basic_char
-                  (basic_unescaped)))
-              (mlb_quotes))))))))
+                  (basic_unescaped))))))))))
 
 ==================
 Bare carriage return in multiline basic string
@@ -740,27 +556,15 @@ a = """onetwo"""
 0:4  - 0:17             ml_basic_string
 0:4  - 0:7                "\"\"\""
 0:7  - 0:14               ml_basic_body
-0:7  - 0:8                  mlb_content
-0:7  - 0:8                    basic_char
-0:7  - 0:8                      basic_unescaped `o`
-0:8  - 0:9                  mlb_content
-0:8  - 0:9                    basic_char
-0:8  - 0:9                      basic_unescaped `n`
-0:9  - 0:10                 mlb_content
-0:9  - 0:10                   basic_char
-0:9  - 0:10                     basic_unescaped `e`
+0:7  - 0:10                 mlb_content
+0:7  - 0:10                   basic_char
+0:7  - 0:10                     basic_unescaped `one`
 0:10 - 0:11                 issue: syntax_issue
 0:10 - 0:11                   invalid_syntax
 0:10 - 0:11                     invalid_line_ending `\r`
-0:11 - 0:12                 mlb_content
-0:11 - 0:12                   basic_char
-0:11 - 0:12                     basic_unescaped `t`
-0:12 - 0:13                 mlb_content
-0:12 - 0:13                   basic_char
-0:12 - 0:13                     basic_unescaped `w`
-0:13 - 0:14                 mlb_content
-0:13 - 0:14                   basic_char
-0:13 - 0:14                     basic_unescaped `o`
+0:11 - 0:14                 mlb_content
+0:11 - 0:14                   basic_char
+0:11 - 0:14                     basic_unescaped `two`
 0:14 - 0:17               "\"\"\""
 
 ==================
@@ -782,21 +586,13 @@ a = '''onetwo'''
 0:4  - 0:17             ml_literal_string
 0:4  - 0:7                "'''"
 0:7  - 0:14               ml_literal_body
-0:7  - 0:8                  mll_content
-0:7  - 0:8                    literal_char `o`
-0:8  - 0:9                  mll_content
-0:8  - 0:9                    literal_char `n`
-0:9  - 0:10                 mll_content
-0:9  - 0:10                   literal_char `e`
+0:7  - 0:10                 mll_content
+0:7  - 0:10                   literal_char `one`
 0:10 - 0:11                 issue: syntax_issue
 0:10 - 0:11                   invalid_syntax
 0:10 - 0:11                     invalid_line_ending `\r`
-0:11 - 0:12                 mll_content
-0:11 - 0:12                   literal_char `t`
-0:12 - 0:13                 mll_content
-0:12 - 0:13                   literal_char `w`
-0:13 - 0:14                 mll_content
-0:13 - 0:14                   literal_char `o`
+0:11 - 0:14                 mll_content
+0:11 - 0:14                   literal_char `two`
 0:14 - 0:17               "'''"
 
 ==================
@@ -943,8 +739,6 @@ a = "\u00GG"
               (invalid_syntax
                 (invalid_escape)))
             (basic_char
-              (basic_unescaped))
-            (basic_char
               (basic_unescaped))))))))
 
 ==================
@@ -962,14 +756,6 @@ a = "hello
       value: (val
         (string
           (basic_string
-            (basic_char
-              (basic_unescaped))
-            (basic_char
-              (basic_unescaped))
-            (basic_char
-              (basic_unescaped))
-            (basic_char
-              (basic_unescaped))
             (basic_char
               (basic_unescaped))
             issue: (syntax_issue
@@ -992,10 +778,6 @@ two"
       value: (val
         (string
           (basic_string
-            (basic_char
-              (basic_unescaped))
-            (basic_char
-              (basic_unescaped))
             (basic_char
               (basic_unescaped))
             issue: (syntax_issue
@@ -1039,10 +821,6 @@ b = '''='''
       value: (val
         (string
           (basic_string
-            (basic_char
-              (basic_unescaped))
-            (basic_char
-              (basic_unescaped))
             (basic_char
               (basic_unescaped)))))))
   (newline)
@@ -1106,7 +884,9 @@ b = '''''='''
         (string
           (ml_basic_string
             (ml_basic_body
-              (mlb_quotes)
+              (mlb_content
+                (basic_char
+                  (basic_unescaped)))
               (mlb_content
                 (mlb_escaped_nl
                   (newline)))))))))
@@ -1120,7 +900,6 @@ b = '''''='''
         (string
           (ml_literal_string
             (ml_literal_body
-              (mll_quotes)
               (mll_content
                 (literal_char)))))))))
 
@@ -1142,8 +921,7 @@ a = """x""""""
             (ml_basic_body
               (mlb_content
                 (basic_char
-                  (basic_unescaped)))
-              (mlb_quotes))))))
+                  (basic_unescaped))))))))
     issue: (syntax_issue
       (invalid_syntax
         (invalid_character)))))
@@ -1165,8 +943,7 @@ a = '''x''''''
           (ml_literal_string
             (ml_literal_body
               (mll_content
-                (literal_char))
-              (mll_quotes))))))
+                (literal_char)))))))
     issue: (syntax_issue
       (invalid_syntax
         (invalid_character)))))
@@ -1210,10 +987,6 @@ a = 'hello
         (string
           (literal_string
             (literal_char)
-            (literal_char)
-            (literal_char)
-            (literal_char)
-            (literal_char)
             issue: (syntax_issue
               (incomplete_syntax
                 (missing_literal_string_close)))))))))
@@ -1234,8 +1007,6 @@ two'
       value: (val
         (string
           (literal_string
-            (literal_char)
-            (literal_char)
             (literal_char)
             issue: (syntax_issue
               (invalid_syntax

@@ -26,6 +26,9 @@ test("Node.js packaged highlights capture TOML comments", () => {
   const query = new Parser.Query(language, language.HIGHLIGHTS_QUERY);
   assert.deepEqual(
     query.captures(root).map(({ name, node }) => [name, node.text]),
-    [["comment", "# hello"]],
+    [
+      ["comment", "#"],
+      ["comment", " hello"],
+    ],
   );
 });

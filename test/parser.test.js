@@ -36,21 +36,23 @@ for (const [name, value] of dateTimeCases) {
       assert.deepEqual(result.issues, [], result.cst);
       assert.match(result.cst, /\bdate_time\b/);
       assert.deepEqual(
-        [...result.cst.matchAll(/\bdigit `([0-9])`/g)].map((match) => match[1]),
-        value.match(/[0-9]/g),
+        [...result.cst.matchAll(/\bdigit `([0-9]+)`/g)].map(
+          (match) => match[1],
+        ),
+        value.match(/[0-9]+/g),
       );
     }
   });
 }
 
-test("toml issues: long tokens retain every normal digit and character", () => {
+test("toml issues: long runs keep one leaf up to the issue boundary", () => {
   const digitCount = 4096;
   const characterCount = 1024;
-  for (const { source, leaf, count, owner, reason, issueBytes } of [
+  for (const { source, leaf, start, owner, reason, issueBytes } of [
     {
       source: `a=${"1".repeat(digitCount)}_`,
       leaf: "digit",
-      count: digitCount - 1,
+      start: 2,
       owner: "unsigned_dec_int",
       reason: "invalid_number",
       issueBytes: Buffer.byteLength("_"),
@@ -58,7 +60,7 @@ test("toml issues: long tokens retain every normal digit and character", () => {
     {
       source: `a="${"🌿".repeat(characterCount)}`,
       leaf: "basic_unescaped",
-      count: characterCount,
+      start: 3,
       owner: "basic_string",
       reason: "missing_basic_string_close",
       issueBytes: 0,
@@ -67,9 +69,11 @@ test("toml issues: long tokens retain every normal digit and character", () => {
     const end = Buffer.byteLength(source);
     const result = parse(source);
     assert.equal(result.hasError, false, result.cst);
-    assert.equal(
-      result.nodes.filter((node) => node.kind === leaf).length,
-      count,
+    assert.deepEqual(
+      result.nodes
+        .filter((node) => node.kind === leaf)
+        .map((node) => [node.start, node.end]),
+      [[start, end - issueBytes]],
     );
     assert.deepEqual(result.issues, [
       [owner, "incomplete_syntax", reason, end - issueBytes, end],
@@ -153,9 +157,7 @@ for (const [name, source, reason, issueCount, digitCount] of [
       issueCount,
     );
     assert.equal(
-      result.nodes.filter(
-        (node) => node.kind === "digit" || node.kind === "digit1_9",
-      ).length,
+      result.nodes.filter((node) => node.kind === "digit").length,
       digitCount,
     );
   });
@@ -193,37 +195,27 @@ for (const sequence of [
   }
 }
 
-for (const [sequence, owner, leaves] of [
-  ["\\", "escaped", [["\\", 0, 1]]],
+for (const [sequence, leaves] of [
+  ["\\", [["\\", 0, 1]]],
   [
     "\\xA",
-    "escape_seq_char",
     [
-      ["\\", 0, 1],
-      ["x", 1, 2],
+      ["\\x", 0, 2],
       ["hexdig", 2, 3],
     ],
   ],
   [
     "\\u12",
-    "escape_seq_char",
     [
-      ["\\", 0, 1],
-      ["u", 1, 2],
-      ["hexdig", 2, 3],
-      ["hexdig", 3, 4],
+      ["\\u", 0, 2],
+      ["hexdig", 2, 4],
     ],
   ],
   [
     "\\U0010",
-    "escape_seq_char",
     [
-      ["\\", 0, 1],
-      ["U", 1, 2],
-      ["hexdig", 2, 3],
-      ["hexdig", 3, 4],
-      ["hexdig", 4, 5],
-      ["hexdig", 5, 6],
+      ["\\U", 0, 2],
+      ["hexdig", 2, 6],
     ],
   ],
 ]) {
@@ -242,7 +234,7 @@ for (const [sequence, owner, leaves] of [
       assert.equal(result.hasError, false, result.cst);
       assert.deepEqual(result.issues, [
         [
-          owner,
+          "escaped",
           "invalid_syntax",
           "invalid_encoding",
           byte,

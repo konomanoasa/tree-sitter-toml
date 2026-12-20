@@ -1,4 +1,7 @@
-(comment_text) @comment
+[
+  "#"
+  (comment_text)
+] @comment
 
 (unquoted_key) @property
 
@@ -42,9 +45,6 @@
   "z"
 ] @string.special
 
-(comment
-  !issue) @comment
-
 (quoted_key
   (basic_string
     (basic_char
@@ -79,28 +79,15 @@
 (mll_content
   (literal_char) @string)
 
-(mlb_quotes
-  "\"" @string)
-
-(mll_quotes
-  "'" @string)
+((escaped) @string.escape
+  (#any-of? @string.escape "\\\"" "\\\\" "\\b" "\\e" "\\f" "\\n" "\\r" "\\t"))
 
 (escaped
-  "\\" @string.escape)
-
-(escape_seq_char
   [
-    "\""
     "\\"
-    "b"
-    "e"
-    "f"
-    "n"
-    "r"
-    "t"
-    "x"
-    "u"
-    "U"
+    "\\x"
+    "\\u"
+    "\\U"
     (hexdig)
   ] @string.escape)
 
@@ -119,7 +106,6 @@
     (unsigned_dec_int
       [
         (digit)
-        (digit1_9)
         "_"
       ] @number)))
 
@@ -164,7 +150,6 @@
     (unsigned_dec_int
       [
         (digit)
-        (digit1_9)
         "_"
       ] @number.float)))
 

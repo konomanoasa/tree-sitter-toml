@@ -28,7 +28,7 @@ static void mock_advance(TSLexer *lexer, bool skip) {
     mock->offset < mock->length ? mock->input[mock->offset] : 0;
 }
 
-static bool mock_included_range_start(const TSLexer *lexer) {
+static bool mock_is_at_included_range_start(const TSLexer *lexer) {
   (void)lexer;
   return false;
 }
@@ -52,7 +52,7 @@ init_mock_lexer(struct MockLexer *mock, const int32_t *input, size_t length) {
         .result_symbol = UINT16_MAX,
         .advance = mock_advance,
         .mark_end = mock_mark_end,
-        .is_at_included_range_start = mock_included_range_start,
+        .is_at_included_range_start = mock_is_at_included_range_start,
         .eof = mock_eof,
       },
     .input = input,
@@ -315,10 +315,12 @@ static void test_scalar_markers_preserve_source_and_real_terminators(void) {
   const struct {
     int32_t input[MAX_SCALAR_CHARACTERS];
     size_t length;
-    enum TokenType token;
+    enum Token token;
     size_t end;
   } cases[] = {
     {{'1', '2', '3'}, 3, INTEGER_START, 0},
+    {{'0', 'x', '1', '2'}, 4, RADIX_START, 0},
+    {{'+', '0', 'x', '1', '2'}, 5, INTEGER_START, 0},
     {{'1', '.', '2'}, 3, FLOAT_START, 0},
     {{'2', '0', '2', '6', '-', '0', '1', '-', '0', '1'}, 10, DATE_START, 0},
     {{'1', '2', ':', '3', '4'}, 5, DATE_START, 0},
@@ -335,6 +337,7 @@ static void test_scalar_markers_preserve_source_and_real_terminators(void) {
   };
   bool valid[TOKEN_COUNT] = {false};
   valid[INTEGER_START] = valid[FLOAT_START] = valid[DATE_START] = true;
+  valid[RADIX_START] = true;
   valid[INVALID_VALUE] = valid[INCOMPLETE_VALUE] = true;
   for (size_t index = 0; index < COUNT(cases); index++) {
     struct MockLexer mock;
@@ -374,7 +377,7 @@ static void test_date_end_and_space_markers_are_zero_width(void) {
     int32_t input[MAX_LOOKAHEAD_CHARACTERS];
     size_t length;
     bool accepted;
-    enum TokenType token;
+    enum Token token;
   } cases[] = {
     {{' ', '0', '7', ':'}, 4, true, DATE_SPACE},
     {{' ', '7'}, 2, true, DATE_SPACE},
@@ -412,7 +415,7 @@ static void test_number_end_requires_an_adjacent_assignment(void) {
     int32_t input[MAX_ASSIGNMENT_CHARACTERS];
     size_t length;
     bool expression;
-    enum TokenType token;
+    enum Token token;
   } cases[] = {
     {{'x', '=', '2'}, 3, true, NUMBER_END},
     {{'_', 'x', '=', '2'}, 4, true, NUMBER_END},
@@ -442,7 +445,7 @@ static void test_exponent_start_yields_to_an_adjacent_assignment(void) {
   const struct {
     int32_t input[MAX_ASSIGNMENT_CHARACTERS];
     size_t length;
-    enum TokenType token;
+    enum Token token;
   } cases[] = {
     {{'e', '5'}, 2, EXPONENT_START},
     {{'e', '=', '5'}, 3, EXPRESSION_END},

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import language from "@konomanoasa/tree-sitter-toml";
+import Parser from "tree-sitter";
 import { root } from "../scripts/tree-sitter.js";
 import { parseCst } from "./support/cst.js";
 import { parse } from "./support/parser.js";
@@ -94,9 +96,9 @@ test(`toml: UTF-16LE isolates lone surrogates and preserves normal pairs`, () =>
     ["a=1e+", "2", "zero_prefixable_int"],
     ["a=true", "\nb=2", "expression"],
     ['a="\\', 'end"', "escaped"],
-    ['a="\\u00', 'end"', "escape_seq_char"],
+    ['a="\\u00', 'end"', "escaped"],
   ]) {
-    for (const text of ["\ud800", "\udfff", "\udc00\ud800"]) {
+    for (const text of ["\ud800", "\udfff", "\udc00\ud800", "\ud800\ud800"]) {
       const source = Buffer.from(prefix + text + suffix, "utf16le");
       const tree = parse(source, [], { encoding: "utf16-le" });
       assert.equal(tree.hasError, false, tree.cst);
@@ -297,6 +299,37 @@ test("toml issues: decoding failures stay isolated across syntax boundaries", ()
         [[byte, byte + invalidBytes.length]],
         `${JSON.stringify({ source, byte })}\n${result.cst}`,
       );
+    }
+  }
+});
+
+test("a UTF-16 buffer boundary inside a character preserves the original leaf boundaries", () => {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  for (const [source, expected] of [
+    ['x = "a😀b"\n', "a😀b"],
+    ["x = 'a😀b'\n", "a😀b"],
+    ["k😀=1\n", "😀"],
+    ["[t😀]\n", "😀"],
+    ["x = tr😀\n", "tr😀"],
+    ["x = 1x😀\n", "x😀"],
+    ["x = 0x1g😀\n", "g😀"],
+    ["x = 1e😀\n", "😀"],
+    ["x = 1979-05-27😀\n", "😀"],
+    ["x = 1 😀\n", "😀"],
+    ["x = {y=1 😀}\n", "😀"],
+    ["[t]😀\n", "😀"],
+    ['x = "\\😀"\n', "\\😀"],
+    ['x = """\\😀"""\n', "\\😀"],
+    ['x = "\\u12😀"\n', "😀"],
+    ["#a日本😀éz\n", "a日本😀éz"],
+  ]) {
+    const index = source.search(/[\ud800-\udbff]/);
+    for (let bufferSize = 2; bufferSize <= source.length; bufferSize++) {
+      const root = parser.parse(source, null, { bufferSize }).rootNode;
+      const message = JSON.stringify({ source, bufferSize });
+      assert.equal(root.hasError, false, message);
+      assert.equal(root.descendantForIndex(index).text, expected, message);
     }
   }
 });
