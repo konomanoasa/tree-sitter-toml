@@ -196,6 +196,18 @@ const finalCaptureCases = [
     ],
   },
   {
+    name: "short escape keeps its introducer and digits highlighted",
+    source: 'a = "\\u12y"',
+    captures: [
+      [0, 1, "property"],
+      [2, 3, "operator"],
+      [4, 5, "punctuation.delimiter"],
+      [5, 9, "string.escape"],
+      [9, 10, "string"],
+      [10, 11, "punctuation.delimiter"],
+    ],
+  },
+  {
     name: "UTF8 invalid key character separates normal key fragments",
     source: "a🌿b=1",
     captures: [
@@ -395,9 +407,11 @@ const finalCaptureCases = [
     name: "array table headers",
     source: "[[arr]]\n",
     captures: [
-      [0, 2, "punctuation.bracket"],
+      [0, 1, "punctuation.bracket"],
+      [1, 2, "punctuation.bracket"],
       [2, 5, "property"],
-      [5, 7, "punctuation.bracket"],
+      [5, 6, "punctuation.bracket"],
+      [6, 7, "punctuation.bracket"],
     ],
   },
   {
@@ -461,9 +475,8 @@ for (const grammar of grammars) {
     });
   }
 
-  test(`${grammar.name}: query captures exclude LF and CRLF inside strings and continuations`, () => {
-    const source = "a = \"\"\"x\ny\\\r\n z\"\"\"\r\nb = '''u\r\nv'''\n";
-    const path = join(directory, "newlines.toml");
+  function queryRanges(source) {
+    const path = join(directory, "captures.toml");
     writeFileSync(path, source);
     const output = assertCommand([
       "query",
@@ -478,12 +491,28 @@ for (const grammar of grammars) {
         /capture: [0-9]+ - ([a-z_.]+), start: \(([0-9]+), ([0-9]+)\), end: \(([0-9]+), ([0-9]+)\)/g,
       ),
     ].map((match) => [match[1], ...match.slice(2).map(Number)]);
-    assert.ok(ranges.length > 0, output);
+    return ranges;
+  }
+
+  test(`${grammar.name}: each array table bracket has its own capture`, () => {
+    assert.deepEqual(queryRanges("[[a]]"), [
+      ["punctuation.bracket", 0, 0, 0, 1],
+      ["punctuation.bracket", 0, 1, 0, 2],
+      ["property", 0, 2, 0, 3],
+      ["punctuation.bracket", 0, 3, 0, 4],
+      ["punctuation.bracket", 0, 4, 0, 5],
+    ]);
+  });
+
+  test(`${grammar.name}: query captures exclude LF and CRLF inside strings and continuations`, () => {
+    const source = "a = \"\"\"x\ny\\\r\n z\"\"\"\r\nb = '''u\r\nv'''\n";
+    const ranges = queryRanges(source);
+    assert.ok(ranges.length > 0);
     for (const [capture, startRow, startColumn, endRow, endColumn] of ranges) {
       assert.equal(startRow, endRow, `${capture}: capture contains a newline`);
       const line = source.split("\n")[startRow];
       const contentEnd = Buffer.byteLength(line.replace(/\r$/, ""));
-      assert.ok(startColumn < endColumn && endColumn <= contentEnd, output);
+      assert.ok(startColumn < endColumn && endColumn <= contentEnd, source);
     }
   });
 }

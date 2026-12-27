@@ -83,10 +83,11 @@ static void test_lifecycle_and_serialization(void) {
   tree_sitter_toml_external_scanner_deserialize(scanner, NULL, 0);
   scanner->rejected_key = REJECTED_KEY;
   scanner->word_continuation = true;
+  scanner->unclosed_quote = true;
   scanner->arrays = UINT32_C(0x12345678);
   scanner->inline_tables = UINT32_C(0x9abcdef0);
   const unsigned char expected[] =
-    {5, 0x78, 0x56, 0x34, 0x12, 0xf0, 0xde, 0xbc, 0x9a};
+    {25, 0x78, 0x56, 0x34, 0x12, 0xf0, 0xde, 0xbc, 0x9a};
   assert(
     tree_sitter_toml_external_scanner_serialize(scanner, buffer) ==
     sizeof(expected)
@@ -95,6 +96,7 @@ static void test_lifecycle_and_serialization(void) {
   tree_sitter_toml_external_scanner_deserialize(scanner, NULL, 0);
   assert(scanner->rejected_key == NO_REJECTED_KEY);
   assert(!scanner->word_continuation);
+  assert(!scanner->unclosed_quote);
   assert(scanner->arrays == 0);
   assert(scanner->inline_tables == 0);
   tree_sitter_toml_external_scanner_deserialize(
@@ -104,6 +106,7 @@ static void test_lifecycle_and_serialization(void) {
   );
   assert(scanner->rejected_key == REJECTED_KEY);
   assert(scanner->word_continuation);
+  assert(scanner->unclosed_quote);
   assert(scanner->arrays == UINT32_C(0x12345678));
   assert(scanner->inline_tables == UINT32_C(0x9abcdef0));
   tree_sitter_toml_external_scanner_destroy(scanner);
@@ -157,7 +160,7 @@ static void test_quote_runs_preserve_content_and_closing_delimiters(void) {
     {MAX_QUOTE_RUN, true},
   };
   for (unsigned symbol = MLB_QUOTE; symbol <= MLL_QUOTE; symbol += 1) {
-    bool valid_symbols[TOKEN_COUNT] = {false};
+    bool valid_symbols[TOKEN_COUNT] = {[NON_ASCII] = true};
     valid_symbols[symbol] = true;
     for (size_t index = 0; index < COUNT(cases); index += 1) {
       int32_t input[MAX_QUOTE_RUN + 1];
@@ -222,9 +225,9 @@ static void test_quote_tokens_select_the_matching_delimiter(void) {
 }
 
 static void test_unrelated_characters_and_eof_are_not_quote_content(void) {
-  const int32_t input[] = {'a', 0, 0x1f600, '"', '\''};
+  const int32_t input[] = {'a', '"', '\''};
   for (unsigned symbol = MLB_QUOTE; symbol <= MLL_QUOTE; symbol += 1) {
-    bool valid_symbols[TOKEN_COUNT] = {false};
+    bool valid_symbols[TOKEN_COUNT] = {[NON_ASCII] = true};
     valid_symbols[symbol] = true;
     for (size_t index = 0; index < COUNT(input); index += 1) {
       if (input[index] == (symbol == MLB_QUOTE ? '"' : '\'')) {
@@ -250,6 +253,34 @@ static void test_unrelated_characters_and_eof_are_not_quote_content(void) {
   }
 }
 
+static void test_non_ascii_text_is_one_token_up_to_ascii_or_a_failure(void) {
+  enum { MAX_TEXT_UNITS = 4 };
+  const struct {
+    int32_t input[MAX_TEXT_UNITS];
+    size_t length;
+    size_t end;
+  } cases[] = {
+    {{0x65e5, 0x672c}, 2, 2},
+    {{0x65e5, 0x1f600, 'a'}, 3, 2},
+    {{0x65e5, -1, 0x672c}, 3, 1},
+    {{0xd83d, 0xde00, 0x65e5}, 3, 3},
+    {{0x65e5, 0xd83d, 0x672c}, 3, 1},
+    {{0x65e5, 0xd83d, 0xde00, 0xd83d}, 4, 3},
+  };
+  const bool valid[TOKEN_COUNT] = {[NON_ASCII] = true};
+  for (size_t index = 0; index < COUNT(cases); index++) {
+    struct MockLexer mock;
+    init_mock_lexer(&mock, cases[index].input, cases[index].length);
+    assert(tree_sitter_toml_external_scanner_scan(
+      &(struct Scanner){0},
+      &mock.lexer,
+      valid
+    ));
+    assert(mock.lexer.result_symbol == NON_ASCII);
+    assert(mock.mark == cases[index].end);
+  }
+}
+
 static void test_recovery_sentinel_does_not_emit_issue_tokens(void) {
   bool valid[TOKEN_COUNT];
   for (unsigned index = 0; index < TOKEN_COUNT; index++) valid[index] = true;
@@ -262,6 +293,28 @@ static void test_recovery_sentinel_does_not_emit_issue_tokens(void) {
     valid
   ));
   assert(mock.offset == 0);
+}
+
+static void test_array_table_requires_an_adjacent_second_bracket(void) {
+  const bool valid[TOKEN_COUNT] = {
+    [ARRAY_TABLE_SECOND_OPEN] = true,
+    [INVALID_MISSING_KEY] = true,
+  };
+  const int32_t input[] = {' ', '[', 'x'};
+  struct MockLexer mock;
+  for (size_t gap = 0; gap <= 1; ++gap) {
+    init_mock_lexer(&mock, input + (1 - gap), 2 + gap);
+    assert(tree_sitter_toml_external_scanner_scan(
+      &(struct Scanner){0},
+      &mock.lexer,
+      valid
+    ));
+    assert(
+      mock.lexer.result_symbol ==
+      (gap ? INVALID_MISSING_KEY : ARRAY_TABLE_SECOND_OPEN)
+    );
+    assert(mock.mark == 1);
+  }
 }
 
 static void test_missing_value_distinguishes_eof_from_line_boundary(void) {
@@ -468,7 +521,7 @@ static void test_exponent_start_yields_to_an_adjacent_assignment(void) {
 
 static void
 assert_rejected_chain_is_linear(const int32_t *segment, size_t size) {
-  enum { INPUT_CHARACTER_COUNT = 640, ADVANCES_PER_CHARACTER_LIMIT = 4 };
+  enum { INPUT_CHARACTER_COUNT = 640, ADVANCES_PER_CHARACTER_LIMIT = 6 };
   int32_t input[INPUT_CHARACTER_COUNT];
   const int32_t separator[] = {' ', '.'};
   const size_t separator_length = COUNT(separator);
@@ -518,11 +571,12 @@ assert_rejected_chain_is_linear(const int32_t *segment, size_t size) {
   assert(advances < length * ADVANCES_PER_CHARACTER_LIMIT);
 }
 
-static void test_rejected_dotted_keys_do_not_repeat_suffix_lookahead(void) {
+static void test_rejected_keys_do_not_repeat_lookahead(void) {
   assert_rejected_chain_is_linear((const int32_t[]){'x'}, 1);
   assert_rejected_chain_is_linear((const int32_t[]){'"', 'x', '"'}, 3);
   assert_rejected_chain_is_linear((const int32_t[]){'.', 'x', '.'}, 3);
   assert_rejected_chain_is_linear((const int32_t[]){'.'}, 1);
+  assert_rejected_chain_is_linear((const int32_t[]){'\\', '"'}, 2);
 }
 
 int main(void) {
@@ -534,7 +588,9 @@ int main(void) {
   test_disabled_scans_do_not_consume_source();
   test_quote_tokens_select_the_matching_delimiter();
   test_unrelated_characters_and_eof_are_not_quote_content();
+  test_non_ascii_text_is_one_token_up_to_ascii_or_a_failure();
   test_recovery_sentinel_does_not_emit_issue_tokens();
+  test_array_table_requires_an_adjacent_second_bracket();
   test_missing_value_distinguishes_eof_from_line_boundary();
   test_nul_is_a_character_and_eof_is_not_consumed();
   test_scalar_markers_preserve_source_and_real_terminators();
@@ -542,6 +598,6 @@ int main(void) {
   test_date_end_and_space_markers_are_zero_width();
   test_number_end_requires_an_adjacent_assignment();
   test_exponent_start_yields_to_an_adjacent_assignment();
-  test_rejected_dotted_keys_do_not_repeat_suffix_lookahead();
+  test_rejected_keys_do_not_repeat_lookahead();
   return 0;
 }

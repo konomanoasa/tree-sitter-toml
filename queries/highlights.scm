@@ -12,8 +12,6 @@
 [
   "["
   "]"
-  "[["
-  "]]"
   "{"
   "}"
 ] @punctuation.bracket
@@ -85,6 +83,14 @@
 (escaped
   [
     "\\"
+    "\\x"
+    "\\u"
+    "\\U"
+    (hexdig)
+  ] @string.escape)
+
+(invalid_escape
+  [
     "\\x"
     "\\u"
     "\\U"

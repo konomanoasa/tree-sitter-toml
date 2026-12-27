@@ -1334,17 +1334,7 @@ true}
             (newline)
             issue: (syntax_issue
               (invalid_syntax
-                (missing_inline_table_separator)))
-            (keyval
-              key: (key
-                (simple_key
-                  (unquoted_key)))
-              issue: (syntax_issue
-                (invalid_syntax
-                  (missing_assignment_operator)))
-              issue: (syntax_issue
-                (invalid_syntax
-                  (missing_value))))))))))
+                (invalid_character)))))))))
 
 ==================
 Inline junk preserves real simple and incomplete dotted keys

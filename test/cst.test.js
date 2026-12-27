@@ -95,6 +95,11 @@ test(`toml: UTF-16LE isolates lone surrogates and preserves normal pairs`, () =>
     ["a=0b0", "1", "bin_int"],
     ["a=1e+", "2", "zero_prefixable_int"],
     ["a=true", "\nb=2", "expression"],
+    ["a=tr", "ue", "val"],
+    ["a=1979", "-05-27", "date_fullyear"],
+    ["a=1", ".5", "unsigned_dec_int"],
+    ["a ", "= 1", "keyval"],
+    ["a=[1 ", ", 2]", "array_values"],
     ['a="\\', 'end"', "escaped"],
     ['a="\\u00', 'end"', "escaped"],
   ]) {
@@ -238,17 +243,48 @@ for (const [name, prefix, suffix, owner] of [
   ["multiline literal string", "a='''x", "y'''", "ml_literal_body"],
   ["value", "a=", " ", "val"],
   ["document after a complete value", "a=true", "", "expression"],
-  [
-    "inline table after a complete value",
-    "a={b=true",
-    "}",
-    "inline_table_keyvals",
-  ],
+  ["inline table after a complete value", "a={b=true", "}", "inline_table"],
+  ["array after a complete value", "a=[true", "]", "val"],
   ["decimal digits", "a=12", "3", "unsigned_dec_int"],
   ["hexadecimal digits", "a=0xA", "B", "hex_int"],
   ["octal digits", "a=0o1", "2", "oct_int"],
   ["binary digits", "a=0b0", "1", "bin_int"],
   ["exponent", "a=1e", "2", "zero_prefixable_int"],
+  ["exponent before its sign", "a=1e", "+2", "float_exp_part"],
+  ["digits before a decimal point", "a=1", ".5", "unsigned_dec_int"],
+  ["digits before an exponent", "a=1", "e5", "unsigned_dec_int"],
+  ["a number after its sign", "a=+", "1", "dec_int"],
+  ["a number after a digit separator", "a=1_", "2", "unsigned_dec_int"],
+  ["a year", "a=19", "79-05-27", "date_fullyear"],
+  ["a year before its separator", "a=1979", "-05-27", "date_fullyear"],
+  ["a month", "a=1979-", "05-27", "date_month"],
+  ["a day before a time", "a=1979-05-27", " 07:32:00", "date_mday"],
+  ["an hour after a delimiter", "a=1979-05-27T", "07:32:00", "time_hour"],
+  ["a minute", "a=07:3", "2:00", "time_minute"],
+  ["a fraction", "a=07:32:00.", "5", "time_secfrac"],
+  ["an unfinished boolean", "a=tr", "ue", "val"],
+  ["an unfinished special float", "a=+in", "f", "special_float"],
+  ["a missing digit", "a=1.", "e5", "zero_prefixable_int"],
+  ["a missing key", "", " = 1", "simple_key"],
+  ["a missing key segment", "a.", " = 1", "simple_key"],
+  ["a missing header key", "[", "]", "simple_key"],
+  ["a missing array value", "a=[1, ", ", 2]", "val"],
+  ["a missing inline table item", "a={", ", b=1}", "inline_table_keyvals"],
+  ["front of a quoted key", "", '"a" = 1', "expression"],
+  ["front of a quoted key segment", "a.", '"b" = 1', "dotted_key"],
+  ["front of a quoted header key", "[", '"a"]', "std_table"],
+  ["front of a quoted inline key", "a={", '"b"=1}', "inline_table_keyvals"],
+  ["blanks before a key", "", " a = 1", "expression"],
+  ["blanks before an assignment operator", "a ", "= 1", "keyval"],
+  ["blanks after an assignment operator", "a =", " [1]", "keyval"],
+  ["blanks around a dot", "a .", " b = 1", "dotted_key"],
+  ["blanks before a dot", "a ", " . b = 1", "dotted_key"],
+  ["blanks between a quoted key and a dot", '"a"', " .b = 1", "dotted_key"],
+  ["blanks before a dot in a header", "[a ", " .b]", "dotted_key"],
+  ["blanks in a header", "[a ", "]", "std_table"],
+  ["blanks between array values", "a=[1 ", ", 2]", "array_values"],
+  ["blanks after array values", "a=[1 ", "]", "array"],
+  ["blanks after inline table items", "a={b=1 ", "}", "inline_table"],
 ]) {
   test(`toml issues: a decoding failure run in ${name} has its own range and reason`, () => {
     const source = Buffer.concat([
@@ -274,7 +310,7 @@ for (const [name, prefix, suffix, owner] of [
   });
 }
 
-test("toml issues: decoding failures stay isolated across syntax boundaries", () => {
+test("toml issues: a decoding failure at any token boundary is the only issue", () => {
   for (const source of [
     "name = 123\n",
     "a = 2026-10-05T12:34:56+09:00\n",
@@ -285,7 +321,11 @@ test("toml issues: decoding failures stay isolated across syntax boundaries", ()
     "# comment\n",
     String.raw`a="x\u1234y"`,
   ]) {
+    const fixed = [...source.matchAll(/\[\[|\]\]|0x|\\u/g)].map(
+      ({ index }) => index + 1,
+    );
     for (let byte = 0; byte <= source.length; byte++) {
+      if (fixed.includes(byte)) continue;
       const input = Buffer.concat([
         Buffer.from(source.slice(0, byte)),
         invalidBytes,
@@ -293,13 +333,38 @@ test("toml issues: decoding failures stay isolated across syntax boundaries", ()
       ]);
       const result = parse(input);
       assert.deepEqual(
-        result.issues
-          .filter(([, , reason]) => reason === "invalid_encoding")
-          .map(([, , , start, end]) => [start, end]),
-        [[byte, byte + invalidBytes.length]],
+        result.issues.map(([, , ...issue]) => issue),
+        [["invalid_encoding", byte, byte + invalidBytes.length]],
         `${JSON.stringify({ source, byte })}\n${result.cst}`,
       );
     }
+  }
+});
+
+test("a field name finds only the direct child of a node", () => {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  for (const { source, owner, start, issue } of [
+    { source: "a=[1", owner: "val", start: 2, issue: null },
+    { source: "a=[1", owner: "array", start: 2, issue: [4, 4] },
+    { source: "a={b=1", owner: "val", start: 2, issue: null },
+    { source: "a={b=1", owner: "inline_table", start: 2, issue: [6, 6] },
+    { source: "a=[[\r]\u0001]", owner: "val", start: 3, issue: [6, 7] },
+    { source: "a=[[\r]\u0001]", owner: "array", start: 3, issue: [4, 5] },
+    { source: "#\u0001", owner: "expression", start: 0, issue: null },
+    { source: "#\u0001", owner: "comment", start: 0, issue: [1, 2] },
+  ]) {
+    const node = parser
+      .parse(source)
+      .rootNode.descendantsOfType(owner)
+      .find(({ startIndex }) => startIndex === start);
+    assert.ok(node, JSON.stringify({ source, owner }));
+    const found = node.childForFieldName("issue");
+    assert.deepEqual(
+      found && [found.startIndex, found.endIndex],
+      issue,
+      JSON.stringify({ source, owner }),
+    );
   }
 });
 
@@ -323,6 +388,9 @@ test("a UTF-16 buffer boundary inside a character preserves the original leaf bo
     ['x = """\\😀"""\n', "\\😀"],
     ['x = "\\u12😀"\n', "😀"],
     ["#a日本😀éz\n", "a日本😀éz"],
+    ["x = [1 \ud800😀]\n", "\ud800"],
+    ["x = [1, \ud800😀]\n", "\ud800"],
+    ["x = {y=1\n\ud800😀}\n", "\ud800"],
   ]) {
     const index = source.search(/[\ud800-\udbff]/);
     for (let bufferSize = 2; bufferSize <= source.length; bufferSize++) {

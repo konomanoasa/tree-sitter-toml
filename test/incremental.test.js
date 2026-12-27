@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import language from "@konomanoasa/tree-sitter-toml";
+import Parser from "tree-sitter";
 import {
   applyEdits,
   assertFresh,
@@ -795,6 +797,34 @@ const histories = [
         source: "[[a]]\nx = true",
         valid: true,
       },
+      {
+        byte: 1,
+        deleteBytes: 0,
+        insert: " ",
+        source: "[ [a]]\nx = true",
+        valid: false,
+      },
+      {
+        byte: 1,
+        deleteBytes: 1,
+        insert: "",
+        source: "[[a]]\nx = true",
+        valid: true,
+      },
+      {
+        byte: 4,
+        deleteBytes: 0,
+        insert: " ",
+        source: "[[a] ]\nx = true",
+        valid: false,
+      },
+      {
+        byte: 4,
+        deleteBytes: 1,
+        insert: "",
+        source: "[[a]]\nx = true",
+        valid: true,
+      },
     ],
   },
   {
@@ -894,9 +924,9 @@ for (const { name, initial, steps } of histories) {
 
 test("toml: an edit after a finished date-time or junk run reuses the following lines", () => {
   const lineCount = 40;
-  const editedLine = lineCount / 2;
+  const middle = lineCount / 2;
   const lexedTokenLimit = 100;
-  for (const { line, column, deleteBytes, insert } of [
+  for (const { line, row, column, deleteBytes, insert } of [
     ...[
       "a = 1979-05-27T07:32:00Z",
       "a = 1979-05-27 07:32:00z # c",
@@ -908,31 +938,75 @@ test("toml: an edit after a finished date-time or junk run reuses the following 
       "a = 1__2",
       "a = 1.5x?e5",
       "a = 0b102",
-    ].map((line) => ({ line, column: 0, deleteBytes: 0, insert: "b" })),
+    ].map((line) => ({
+      line,
+      row: middle,
+      column: 0,
+      deleteBytes: 0,
+      insert: "b",
+    })),
     {
       line: "a = 1x?key=2",
+      row: middle,
       column: Buffer.byteLength("a = 1x?"),
       deleteBytes: 1,
       insert: "x",
     },
+    // The lines after the first are a single subtree.
+    { line: "a = 1", row: 0, column: 5, deleteBytes: 0, insert: ' "' },
+    { line: "a = 1 # c", row: 0, column: 6, deleteBytes: 0, insert: '" ' },
+    { line: 'a = "x"', row: 0, column: 4, deleteBytes: 1, insert: "" },
+    { line: '"a" = [1]', row: 0, column: 0, deleteBytes: 1, insert: "" },
   ]) {
     const source = `${line}\n`.repeat(lineCount);
     const edits = [
       {
-        byte: Buffer.byteLength(`${line}\n`) * editedLine + column,
+        byte: Buffer.byteLength(`${line}\n`) * row + column,
         deleteBytes,
         insert,
       },
     ];
-    const incremental = parse(source, edits, { lexes: true });
+    const incremental = parse(source, edits, { work: true });
     assert.deepEqual(
       incremental.nodes,
       parse(applyEdits(source, edits)).nodes,
       line,
     );
     assert.ok(
-      incremental.lexes < lexedTokenLimit,
-      `${line}: ${incremental.lexes} tokens lexed after the edit`,
+      incremental.work.lexes < lexedTokenLimit,
+      `${line}: ${incremental.work.lexes} tokens lexed after the edit`,
+    );
+  }
+});
+
+test("toml: long repeated junk and layout are read a bounded number of times", () => {
+  const repetitions = 200;
+  const readsPerByteLimit = 12;
+  for (const { start, unit, end = "" } of [
+    { start: "a=1", unit: Buffer.from("_\xff", "latin1") },
+    { start: "a=[1", unit: Buffer.from("\xff}", "latin1") },
+    { start: "a=[1 ", unit: Buffer.from("?\r") },
+    { start: "a={b=1 ", unit: Buffer.from("?\r") },
+    { start: "a=1 ", unit: Buffer.from('\\"x ') },
+    { start: "a=?", unit: Buffer.from(' b=\\"x\\"') },
+    { start: "a={b=?", unit: Buffer.from(' c=\\"x\\"') },
+    { start: "a=-,", unit: Buffer.from(".1-=") },
+    { start: "a=[1,", unit: Buffer.from("\n"), end: "2]" },
+    { start: "a={b=1", unit: Buffer.from(" # c\n"), end: ",d=2}" },
+  ]) {
+    const source = Buffer.concat([
+      Buffer.from(`#${start}`),
+      ...Array(repetitions).fill(unit),
+      Buffer.from(end),
+    ]);
+    const tree = parse(source, [{ byte: 0, deleteBytes: 1, insert: "" }], {
+      work: true,
+    });
+    const reads = tree.work.characters / (source.length - 1);
+    assert.equal(tree.hasError, false, tree.cst);
+    assert.ok(
+      reads >= 1 && reads < readsPerByteLimit,
+      `${start}(${unit.toString("latin1")})*${end}: ${reads} reads per byte`,
     );
   }
 });
@@ -963,15 +1037,38 @@ test("toml: a local edit reuses surrounding valid lines", () => {
           insert: column === 0 ? "b" : "9",
         },
       ];
-      const tree = parse(source, edits, { lexes: true });
+      const tree = parse(source, edits, { work: true });
       const fresh = parse(applyEdits(source, edits));
       assert.equal(tree.hasError, false, tree.cst);
       assert.deepEqual(tree.nodes, fresh.nodes);
       assert.ok(
-        tree.lexes < lexedTokenLimit,
-        `${lineCount} lines of ${line}: ${tree.lexes} lexes`,
+        tree.work.lexes < lexedTokenLimit,
+        `${lineCount} lines of ${line}: ${tree.work.lexes} lexes`,
       );
     }
+  }
+});
+
+test("toml: a local edit in a long container reads each later item a bounded number of times", () => {
+  const itemCount = 500;
+  const lexesPerItemLimit = 3;
+  for (const { open, item, close } of [
+    { open: "a = [", item: "10, ", close: "]" },
+    { open: "a = [\n", item: "  10, # b\n", close: "]" },
+    { open: "a = {", item: "bc = 10, ", close: "}" },
+    { open: "a = {\n", item: "  b . c = 10,\n", close: "}" },
+  ]) {
+    const source = `${open}${item.repeat(itemCount)}${close}\n`;
+    const edits = [
+      { byte: open.length + item.indexOf("10"), deleteBytes: 1, insert: "9" },
+    ];
+    const tree = parse(source, edits, { work: true });
+    assert.equal(tree.hasError, false, tree.cst);
+    assert.deepEqual(tree.nodes, parse(applyEdits(source, edits)).nodes);
+    assert.ok(
+      tree.work.lexes < lexesPerItemLimit * itemCount,
+      `${itemCount} items of ${item}: ${tree.work.lexes} lexes`,
+    );
   }
 });
 
@@ -1273,6 +1370,39 @@ for (const { name, source, edits } of [
     source: Buffer.from([97, 61, 34, 92, 255, 254, 128, 34]),
     edits: [{ byte: 4, deleteBytes: 3, insert: "n" }],
   },
+  {
+    name: "delete the key before a stray close and a decoding failure",
+    source: Buffer.from("a={b=]\xff", "latin1"),
+    edits: [{ byte: 3, deleteBytes: 1, insert: "" }],
+  },
+  {
+    name: "delete the key before a separator, a stray close, and a decoding failure",
+    source: Buffer.from("a={b=1,]\xff", "latin1"),
+    edits: [{ byte: 3, deleteBytes: 1, insert: "" }],
+  },
+  ...[
+    ["a key", "k", "ey = 1\n"],
+    ["blanks before a key", "", " a = 1\n"],
+    ["blanks before an assignment operator", "a ", "= 1\n"],
+    ["blanks after an assignment operator", "a =", " [1]\n"],
+    ["a header", "[a ", "]\nb = 1\n"],
+    ["a boolean", "a = tr", "ue\n"],
+    ["a number", "a = 1", ".5e3\n"],
+    ["a date", "a = 1979", "-05-27 07:32:00\n"],
+    ["a time", "a = 07:", "32:00.5\n"],
+    ["blanks between array values", "a = [1 ", ", 2]\n"],
+    ["a missing inline table item", "a = {", ", b = 1}\n"],
+    ["a rejected key", "a = 1 x", ".y\nb = 2\n"],
+    ["a confirmed key", "a = 1 x", ".y = 2\n"],
+    ["quoted junk", 'a = {b = 1 "x', ',y" z}\n'],
+  ].map(([name, before, after]) => ({
+    name: `split and remove a Unicode character in ${name}`,
+    source: `${before}é${after}`,
+    edits: [
+      { byte: before.length + 1, deleteBytes: 1, insert: "" },
+      { byte: before.length, deleteBytes: 1, insert: "" },
+    ],
+  })),
 ]) {
   test(`toml: ${name}`, () => {
     assertEditHistory({ source, edits });
@@ -1287,6 +1417,11 @@ for (const { name, source, edits } of [
       { byte: 5, deleteBytes: 4, insert: "D800" },
       { byte: 5, deleteBytes: 4, insert: "D7FF" },
     ],
+  },
+  {
+    name: "replace half of the character after a header key with a dot",
+    source: "[a é]",
+    edits: [{ byte: 4, deleteBytes: 1, insert: "." }],
   },
   {
     name: "complete an impossible scalar prefix",
@@ -1311,6 +1446,8 @@ for (const [initial, insert] of [
   ["a=0e+", "e"],
   ["a=1e5", "e"],
   ["a=[1]", "x=2"],
+  ["a ", ".b = 1"],
+  ["[a ", " . b]"],
   ["a=1-2.5", " = 3"],
   ['a="""x"""""', '"'],
 ]) {
@@ -1447,3 +1584,145 @@ test("toml issues: editing a normal key character splits and rejoins an invalid 
     ["simple_key", "invalid_syntax", "invalid_key_character", 1, 3],
   ]);
 });
+
+function snapshot(node) {
+  return [
+    node.type,
+    node.startIndex,
+    node.endIndex,
+    node.children.map((child, index) => [
+      node.fieldNameForChild(index),
+      snapshot(child),
+    ]),
+  ];
+}
+
+for (const { name, owner, open, unit, count, close, parts } of [
+  {
+    name: "decimal digits between invalid characters",
+    owner: "unsigned_dec_int",
+    open: "a=1",
+    unit: "x1",
+    count: 12,
+    close: "",
+    parts: ["digit 13", "issue: syntax_issue 12"],
+  },
+  {
+    name: "leading zeros between underscores",
+    owner: "unsigned_dec_int",
+    open: "a=0",
+    unit: "_0",
+    count: 12,
+    close: "1",
+    parts: ["issue: syntax_issue 13", "_ 12", "digit 1"],
+  },
+  {
+    name: "fraction digits between invalid characters",
+    owner: "zero_prefixable_int",
+    open: "a=1.0",
+    unit: "x0",
+    count: 24,
+    close: "",
+    parts: ["digit 25", "issue: syntax_issue 24"],
+  },
+  {
+    name: "hexadecimal digits between invalid characters",
+    owner: "hex_int",
+    open: "a=0x1",
+    unit: "g1",
+    count: 8,
+    close: "",
+    parts: ["0x 1", "hexdig 9", "issue: syntax_issue 8"],
+  },
+  {
+    name: "octal digits between invalid characters",
+    owner: "oct_int",
+    open: "a=0o1",
+    unit: "81",
+    count: 8,
+    close: "",
+    parts: ["0o 1", "digit0_7 9", "issue: syntax_issue 8"],
+  },
+  {
+    name: "binary digits between invalid characters",
+    owner: "bin_int",
+    open: "a=0b1",
+    unit: "21",
+    count: 8,
+    close: "",
+    parts: ["0b 1", "digit0_1 9", "issue: syntax_issue 8"],
+  },
+  {
+    name: "a dotted key with missing parts",
+    owner: "dotted_key",
+    open: "a",
+    unit: "..",
+    count: 8,
+    close: "=1",
+    parts: ["simple_key 1", ". 16", "issue: syntax_issue 16"],
+  },
+  {
+    name: "an array with a stray closer on each line",
+    owner: "array_values",
+    open: "a=[1",
+    unit: "\n}",
+    count: 12,
+    close: "]",
+    parts: ["val 1", "newline 12", "issue: syntax_issue 12"],
+  },
+  {
+    name: "an inline table with a stray closer on each line",
+    owner: "inline_table_keyvals",
+    open: "a={b=1",
+    unit: "\n]",
+    count: 12,
+    close: "}",
+    parts: ["keyval 1", "newline 12", "issue: syntax_issue 12"],
+  },
+])
+  test(`toml: resuming a stopped parse keeps each field on its own part in ${name}`, () => {
+    const parser = new Parser();
+    parser.setLanguage(language);
+    // The runtime can stop once in 100 steps; the newlines move those points.
+    for (let lines = 0; lines < 40; lines++) {
+      const source = "\n".repeat(lines) + open + unit.repeat(count) + close;
+      const { rootNode } = parser.parse(source);
+      const counts = new Map();
+      const list = rootNode.descendantsOfType(owner)[0];
+      for (const [index, { type }] of list.children.entries()) {
+        const field = list.fieldNameForChild(index);
+        const part = field ? `${field}: ${type}` : type;
+        counts.set(part, (counts.get(part) ?? 0) + 1);
+      }
+      assert.deepEqual(
+        Array.from(counts, ([part, number]) => `${part} ${number}`),
+        parts,
+      );
+      const fresh = snapshot(rootNode);
+      const next = `\n${source}`;
+      const nextFresh = snapshot(parser.parse(next).rootNode);
+      let stops = 0;
+      for (;;) {
+        let reports = 0;
+        const progressCallback = () => reports++ === stops;
+        if (parser.parse(source, null, { progressCallback })) break;
+        const point = `stop ${stops++} after ${lines} newlines`;
+        const resumed = parser.parse(source);
+        assert.deepEqual(snapshot(resumed.rootNode), fresh, point);
+        resumed.edit({
+          startIndex: 0,
+          oldEndIndex: 0,
+          newEndIndex: 1,
+          startPosition: { row: 0, column: 0 },
+          oldEndPosition: { row: 0, column: 0 },
+          newEndPosition: { row: 1, column: 0 },
+        });
+        assert.deepEqual(
+          snapshot(parser.parse(next, resumed).rootNode),
+          nextFresh,
+          `${point}, then a newline in front`,
+        );
+      }
+      assert.ok(stops > 0, "the parse must stop");
+    }
+  });

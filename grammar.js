@@ -1,4 +1,10 @@
-const bases = ["dec", "hex", "oct", "bin"];
+const digitLeaves = {
+  dec: ($) => digit($),
+  hex: ($) => alias($._hexdig, $.hexdig),
+  oct: ($) => alias($._digit0_7, $.digit0_7),
+  bin: ($) => alias($._digit0_1, $.digit0_1),
+};
+const bases = Object.keys(digitLeaves);
 const dateElements = [
   "date_fullyear",
   "date_month",
@@ -16,12 +22,7 @@ const issues = [
     "invalid_character",
     ($, marker) => junkRun($, seq($._unexpected_character_start, marker)),
   ],
-  [
-    "unexpected_header_key",
-    "invalid_syntax",
-    "unexpected_key",
-    ($) => prec.dynamic(-1, $.key),
-  ],
+  ["unexpected_header_key", "invalid_syntax", "unexpected_key", ($) => $.key],
   ["invalid_header_character", "invalid_syntax", "invalid_character"],
   ...bothOutcomes("array_table_close", "invalid_delimiter"),
   ["missing_dotted_key", "invalid_syntax", "missing_key"],
@@ -47,13 +48,7 @@ const issues = [
     "leading_zero",
     "invalid_syntax",
     "invalid_number",
-    ($, marker) => seq(marker, digit($, /0/)),
-  ],
-  [
-    "leading_separator",
-    "invalid_syntax",
-    "invalid_number",
-    invalidDigitRun("dec"),
+    ($) => alias($._leading_zeros, $.digit),
   ],
   ...dateElements
     .slice(1)
@@ -78,24 +73,18 @@ const issues = [
     "std_table_close",
     "array_table_close",
   ].flatMap((part) => bothOutcomes(`missing_${part}`, `missing_${part}`)),
-  [
-    "missing_ml_basic_string_close",
-    "incomplete_syntax",
-    "missing_ml_basic_string_close",
-  ],
-  [
-    "missing_ml_literal_string_close",
-    "incomplete_syntax",
-    "missing_ml_literal_string_close",
-  ],
-  ["missing_array_separator", "invalid_syntax", "missing_array_separator"],
-  [
+  ...["missing_ml_basic_string_close", "missing_ml_literal_string_close"].map(
+    (name) => [name, "incomplete_syntax", name],
+  ),
+  ...[
+    "missing_array_separator",
     "missing_inline_table_separator",
-    "invalid_syntax",
-    "missing_inline_table_separator",
-  ],
-  ["missing_newline", "invalid_syntax", "missing_newline"],
+    "missing_newline",
+  ].map((name) => [name, "invalid_syntax", name]),
   ...bothOutcomes("escape", "invalid_escape"),
+  ...bothOutcomes("hex_escape", "invalid_escape", ($, marker) =>
+    seq(marker, choice("\\x", "\\u", "\\U"), optional(escapeDigits($, "1,7"))),
+  ),
   [
     "invalid_character",
     "invalid_syntax",
@@ -103,24 +92,16 @@ const issues = [
     (_, marker) => prec.right(repeat1(marker)),
   ],
   ...bothOutcomes("line_ending", "invalid_line_ending"),
+  ...bothOutcomes("trailing_line_ending", "invalid_line_ending"),
   ["unexpected_separator", "invalid_syntax", "unexpected_separator"],
-  ["invalid_encoding", "invalid_syntax", "invalid_encoding"],
-  ...bases.map((base) => [
-    `invalid_${base}_encoding`,
-    "invalid_syntax",
-    "invalid_encoding",
-  ]),
+  ...["invalid", "stray", "inner", "unexpected", "trailing", "dotted"].map(
+    (role) => [`${role}_encoding`, "invalid_syntax", "invalid_encoding"],
+  ),
   [
     "invalid_unicode_escape",
     "invalid_syntax",
     "invalid_escape",
     followedBy("escaped"),
-  ],
-  [
-    "unexpected_encoding",
-    "invalid_syntax",
-    "invalid_encoding",
-    ($, marker) => seq($._unexpected_character_start, marker),
   ],
   ["stray_close", "invalid_syntax", "invalid_character", junkRun],
 ];
@@ -139,6 +120,40 @@ const issueRules = Object.fromEntries(
   ]),
 );
 
+const brokenDigitRules = Object.fromEntries(
+  [1, 2, 3, 4, 5, 6, 7, 8].map((size) => [
+    `_broken_digits_${size}`,
+    ($) =>
+      prec.right(
+        seq(
+          issue($, "invalid_encoding"),
+          optional(
+            hexDigits($, size, (left) => optional($[`_broken_digits_${left}`])),
+          ),
+        ),
+      ),
+  ]),
+);
+
+const nextDigitRules = Object.fromEntries(
+  bases.flatMap((base) => [
+    [
+      `_next_${base}_digits`,
+      ($) =>
+        choice(
+          seq($[`_${base}_continuation`], numberPart($, base)),
+          prec.right(
+            seq($[`_${base}_junk_start`], repeat1($[`_next_${base}_junk`])),
+          ),
+        ),
+    ],
+    [
+      `_next_${base}_junk`,
+      ($) => seq($[`_${base}_junk_continuation`], numberPart($, base)),
+    ],
+  ]),
+);
+
 export default grammar({
   name: "toml",
   extras: () => [],
@@ -154,45 +169,39 @@ export default grammar({
     $._time_end,
     $._time_seconds_start,
     $._time_fraction_start,
-    $._time_fraction_digits_start,
+    $._date_digits_start,
     $._time_offset_start,
     $._exponent_start,
     $._float_fraction_start,
     $._exponent_digits_start,
     $._fraction_digits_start,
-    $._numeric_prefix_digits_start,
     $._signed_exponent_digits_start,
     ...bases.map((base) => $[`_${base}_continuation`]),
     ...bases.map((base) => $[`_${base}_junk_start`]),
     ...bases.map((base) => $[`_${base}_junk_continuation`]),
-    $._number_junk_end,
     ...bases.map((base) => $[`_invalid_${base}_continuation`]),
     $._number_end,
     $._unexpected_character_start,
     $._unexpected_character_continuation,
     $._dot_separator,
+    $._dotted_space,
+    $._key_space,
     $._expression_end,
-    $._item_end,
-    $._blank_line,
     $.comment_text,
-    $._supplementary_character,
+    $._non_ascii,
     $._comment_end,
-    $._date_element_end,
+    $._word_fragment,
     ...dateElements.map((name) => $[`_${name}_start`]),
     ...issues
       .filter(([name]) => !lexicalIssues.has(name))
       .map(([name]) => $[`_${name}`]),
+    $._trailing_layout,
     $._error_sentinel,
+    $._array_table_second_open,
     $._array_open,
     $._array_close,
     $._inline_table_open,
     $._inline_table_close,
-  ],
-  conflicts: ($) => [
-    [$.key, $.dotted_key],
-    [$.dotted_key],
-    [$.array_values],
-    [$.inline_table_keyvals],
   ],
   rules: {
     toml: ($) =>
@@ -211,30 +220,37 @@ export default grammar({
           ),
         ),
       ),
-    _line_break: ($) => choice($.newline, lineIssue($)),
-    expression: ($) => seq($._expression, $._expression_end),
-    _expression: ($) =>
-      choice(
-        $._blank_line,
-        seq(optional($._ws), $.comment),
-        seq(
-          optional($._ws),
-          choice($.keyval, $.table, junk($)),
-          repeat(seq(optional($._ws), junk($))),
-          optional($._ws),
-          optional($.comment),
+    _line_break: ($) => lineBreak($),
+    expression: ($) =>
+      seq(
+        choice(
+          $._gap,
+          seq(optional($._gap), $.comment),
+          seq(
+            optional($._gap),
+            choice($.keyval, $.table, junk($)),
+            repeat(seq(optional($._gap), junk($))),
+            optional($._gap),
+            optional($.comment),
+          ),
         ),
+        $._expression_end,
       ),
-    _ws: () => /[ \t]+/,
+    _ws: () => token(prec(1, /[ \t]+/)),
+    _gap: ($) => repeat1(choice($._ws, issue($, "stray_encoding"))),
+    _key_gap: ($) =>
+      seq(choice($._key_space, issue($, "stray_encoding")), optional($._gap)),
     newline: () => /\r?\n/,
     comment: ($) =>
       seq("#", repeat(choice($.comment_text, invalidText($))), $._comment_end),
     keyval: ($) =>
       seq(
-        choice(field("key", $.key), issue($, "missing_pair_key")),
-        optional($._ws),
+        choice(
+          seq(field("key", $.key), optional($._key_gap)),
+          issue($, "missing_pair_key"),
+        ),
         choice("=", absent($, "assignment_operator")),
-        optional($._ws),
+        optional($._gap),
         choice(field("value", $.val), absent($, "value")),
       ),
     key: ($) => choice($.simple_key, $.dotted_key),
@@ -242,12 +258,9 @@ export default grammar({
       choice(
         $.quoted_key,
         prec.right(
-          repeat1(
-            choice(
-              $.unquoted_key,
-              issue($, "invalid_key_character"),
-              issue($, "invalid_encoding"),
-            ),
+          seq(
+            bareKeyPart($, "invalid_encoding"),
+            repeat(bareKeyPart($, "inner_encoding")),
           ),
         ),
       ),
@@ -256,31 +269,38 @@ export default grammar({
     dotted_key: ($) =>
       seq(
         choice($.simple_key, issue($, "missing_dotted_key")),
-        repeat1(
-          seq(
-            optional($._ws),
-            alias($._dot_separator, "."),
-            optional($._ws),
-            choice($.simple_key, absent($, "key")),
-          ),
-        ),
+        repeat1($._next_key),
+      ),
+    _next_key: ($) =>
+      seq(
+        repeat(choice($._dotted_space, issue($, "dotted_encoding"))),
+        alias($._dot_separator, "."),
+        optional($._gap),
+        choice($.simple_key, absent($, "key")),
+      ),
+    _header_junk: ($) =>
+      choice(
+        seq(issue($, "unexpected_header_key"), optional($._key_gap)),
+        seq(issue($, "invalid_header_character"), optional($._gap)),
       ),
     val: ($) =>
       choice(
-        seq(repeat(invalidText($)), $._val, repeat(invalidText($))),
+        seq(
+          repeat(invalidText($)),
+          choice(
+            $.string,
+            $.boolean,
+            $.array,
+            $.inline_table,
+            seq($._date_start, $.date_time),
+            seq($._float_start, $.float),
+            $.integer,
+            word($, "value"),
+            issue($, "incomplete_numeric_value"),
+          ),
+          repeat(invalidText($)),
+        ),
         repeat1(invalidText($)),
-      ),
-    _val: ($) =>
-      choice(
-        $.string,
-        $.boolean,
-        $.array,
-        $.inline_table,
-        seq($._date_start, $.date_time),
-        seq($._float_start, $.float),
-        $.integer,
-        anyOutcome($, "value"),
-        issue($, "incomplete_numeric_value"),
       ),
     string: ($) =>
       choice(
@@ -297,11 +317,7 @@ export default grammar({
       ),
     basic_char: ($) => choice($.basic_unescaped, $.escaped),
     basic_unescaped: ($) => prec.right(repeat1($._basic_text)),
-    _basic_text: ($) =>
-      choice(
-        $._supplementary_character,
-        /[\x21\x23-\x5b\x5d-\x7e]+|[\t\x20\u0080-\u{d7ff}\u{e000}-\u{10ffff}]/u,
-      ),
+    _basic_text: ($) => choice($._non_ascii, /[\t\x20\x21\x23-\x5b\x5d-\x7e]+/),
     escaped: ($) =>
       choice(
         /\\["\\befnrt]/,
@@ -313,20 +329,27 @@ export default grammar({
     ml_basic_string: ($) =>
       multiline($, '"""', $.ml_basic_body, "ml_basic_string"),
     ml_basic_body: ($) =>
-      interleave(
-        choice($.mlb_content, stringIssue($), lineIssue($)),
-        alias($._mlb_text_content, $.mlb_content),
-      ),
+      interleave(basicContent($), basicText($), $._next_mlb_text),
+    _next_mlb_text: ($) => seq(basicText($), repeat1(basicContent($))),
     _mlb_text_content: ($) => alias($._mlb_text_char, $.basic_char),
     _mlb_text_char: ($) => alias($._mlb_text, $.basic_unescaped),
     _mlb_text: ($) => multilineText($._basic_text, $._mlb_quote),
     mlb_content: ($) =>
       choice(alias($._mlb_escape, $.basic_char), $.newline, $.mlb_escaped_nl),
     _mlb_escape: ($) => $.escaped,
-    mlb_escaped_nl: ($) =>
-      prec.right(
-        seq("\\", optional($._ws), $.newline, repeat(choice($._ws, $.newline))),
-      ),
+    mlb_escaped_nl: ($) => {
+      const lines = seq(lineBreak($), repeat(choice($._ws, lineBreak($))));
+      const failure = seq(issue($, "invalid_encoding"), optional($._ws));
+      return prec.right(
+        seq(
+          "\\",
+          choice(
+            seq(optional($._ws), lines),
+            seq($._ws, repeat1(failure), optional(lines)),
+          ),
+        ),
+      );
+    },
     literal_string: ($) =>
       seq(
         "'",
@@ -334,18 +357,12 @@ export default grammar({
         choice("'", absent($, "literal_string_close")),
       ),
     literal_char: ($) => prec.right(repeat1($._literal_text)),
-    _literal_text: ($) =>
-      choice(
-        $._supplementary_character,
-        /[\t\x20-\x26\x28-\x7e]+|[\u0080-\u{d7ff}\u{e000}-\u{10ffff}]/u,
-      ),
+    _literal_text: ($) => choice($._non_ascii, /[\t\x20-\x26\x28-\x7e]+/),
     ml_literal_string: ($) =>
       multiline($, "'''", $.ml_literal_body, "ml_literal_string"),
     ml_literal_body: ($) =>
-      interleave(
-        choice($.mll_content, invalidText($), lineIssue($)),
-        alias($._mll_text_content, $.mll_content),
-      ),
+      interleave(literalContent($), literalText($), $._next_mll_text),
+    _next_mll_text: ($) => seq(literalText($), repeat1(literalContent($))),
     _mll_text_content: ($) => alias($._mll_text, $.literal_char),
     _mll_text: ($) => multilineText($._literal_text, $._mll_quote),
     mll_content: ($) => $.newline,
@@ -361,58 +378,42 @@ export default grammar({
           choice("+", "-"),
           choice(
             $.unsigned_dec_int,
-            seq(
-              repeat1(
-                choice(invalidDigit($, "dec"), issue($, "leading_separator")),
-              ),
-              optional($.unsigned_dec_int),
-            ),
+            seq(repeat1(invalidDigit($, "dec")), optional($.unsigned_dec_int)),
             absent($, "digits"),
           ),
         ),
       ),
     unsigned_dec_int: ($) =>
       seq(
-        choice(
-          seq(
-            digit($, /0/),
-            optional(
-              seq(
-                $._dec_continuation,
-                invalidDigit($, "dec"),
-                repeat(numberContinuation($, digit($), "dec")),
-              ),
-            ),
-          ),
+        optional(
           seq(
             issue($, "leading_zero"),
-            repeat1(numberContinuation($, digit($), "dec")),
+            repeat($._next_leading_zero),
+            $._dec_continuation,
+            optional("_"),
           ),
+        ),
+        choice(
+          digit($, /0/),
           seq(
-            digit($, /[1-9][0-9]*/),
-            repeat(numberContinuation($, digit($), "dec")),
+            choice(
+              seq(digit($, /0/), $._dec_continuation, invalidDigit($, "dec")),
+              digit($, /[1-9][0-9]*/),
+            ),
+            repeat($._next_dec_digits),
           ),
         ),
         optional($._number_end),
       ),
+    _next_leading_zero: ($) =>
+      seq($._dec_continuation, numberPart($, "dec", issue($, "leading_zero"))),
+    _leading_zeros: ($) => repeat1(seq($._leading_zero, /0/)),
     hex_int: ($) =>
-      seq("0x", choice(numberDigits($, hexdig($), "hex"), absent($, "digits"))),
+      seq("0x", choice(numberDigits($, "hex"), absent($, "digits"))),
     oct_int: ($) =>
-      seq(
-        "0o",
-        choice(
-          numberDigits($, alias($._digit0_7, $.digit0_7), "oct"),
-          absent($, "digits"),
-        ),
-      ),
+      seq("0o", choice(numberDigits($, "oct"), absent($, "digits"))),
     bin_int: ($) =>
-      seq(
-        "0b",
-        choice(
-          numberDigits($, alias($._digit0_1, $.digit0_1), "bin"),
-          absent($, "digits"),
-        ),
-      ),
+      seq("0b", choice(numberDigits($, "bin"), absent($, "digits"))),
     _digit: () => /[0-9]+/,
     _digit0_7: () => /[0-7]+/,
     _digit0_1: () => /[01]+/,
@@ -435,7 +436,7 @@ export default grammar({
           absent($, "digits"),
         ),
       ),
-    zero_prefixable_int: ($) => numberDigits($, digit($), "dec"),
+    zero_prefixable_int: ($) => numberDigits($, "dec"),
     exp: ($) =>
       seq(
         $._exponent_start,
@@ -446,6 +447,7 @@ export default grammar({
       choice(
         seq($._exponent_digits_start, $.zero_prefixable_int),
         seq(
+          optional(issue($, "inner_encoding")),
           choice("+", "-"),
           choice(
             seq($._signed_exponent_digits_start, $.zero_prefixable_int),
@@ -456,12 +458,19 @@ export default grammar({
     special_float: ($) =>
       seq(
         optional(choice("-", "+")),
-        choice("inf", "nan", anyOutcome($, "special_float")),
+        optional(issue($, "inner_encoding")),
+        choice("inf", "nan", word($, "special_float")),
       ),
     boolean: () => choice("true", "false"),
     date_time: ($) =>
       choice($.offset_date_time, $.local_date_time, $.local_date, $.local_time),
-    date_fullyear: ($) => seq($._date_fullyear_start, digit($)),
+    _next_date_digits: ($) =>
+      seq(
+        issue($, "inner_encoding"),
+        optional(seq($._date_digits_start, digit($))),
+      ),
+    date_fullyear: ($) =>
+      seq($._date_fullyear_start, digit($), repeat($._next_date_digits)),
     date_month: ($) => dateElement($, "date_month"),
     date_mday: ($) => dateElement($, "date_mday"),
     time_delim: ($) => choice("T", "t", seq($._date_space, " ")),
@@ -473,7 +482,8 @@ export default grammar({
         $._time_fraction_start,
         ".",
         choice(
-          seq($._time_fraction_digits_start, digit($), $._date_element_end),
+          seq($._date_digits_start, digit($), repeat($._next_date_digits)),
+          repeat1($._next_date_digits),
           absent($, "digits"),
         ),
       ),
@@ -529,14 +539,22 @@ export default grammar({
       seq(
         alias($._array_open, "["),
         optional($.array_values),
-        layout($),
+        trailingLayout($),
         choice(alias($._array_close, "]"), absent($, "array_close")),
       ),
-    array_values: ($) => list($, $.val, "array_separator"),
+    array_values: ($) => list($, $.val, $._next_value),
+    _next_value: ($) => nextItem($, $.val, "array_separator"),
+    _extra_separators: ($) => repeat1($._extra_separator),
+    _extra_separator: ($) =>
+      seq(
+        layout($),
+        choice(issue($, "stray_close"), issue($, "unexpected_separator")),
+      ),
     _ws_comment_newline: ($) =>
       repeat1(
         choice(
           $._ws,
+          issue($, "stray_encoding"),
           $.newline,
           lineIssue($),
           seq($.comment, optional($.newline)),
@@ -548,26 +566,28 @@ export default grammar({
       seq(
         alias($._inline_table_open, "{"),
         optional($.inline_table_keyvals),
-        layout($),
+        trailingLayout($),
         choice(
           alias($._inline_table_close, "}"),
           absent($, "inline_table_close"),
         ),
       ),
-    inline_table_keyvals: ($) => {
-      const itemEnd = [repeat(junk($)), optional($._item_end)];
-      return list(
-        $,
-        seq(choice($.keyval, issue($, "unexpected_value")), ...itemEnd),
-        "inline_table_separator",
-        itemEnd,
-      );
-    },
+    inline_table_keyvals: ($) => list($, inlineTableItem($), $._next_keyval),
+    _next_keyval: ($) =>
+      nextItem($, inlineTableItem($), "inline_table_separator", junk($)),
     array_table: ($) =>
-      header($, "[[", "]]", "array_table", anyOutcome($, "array_table_close")),
+      header(
+        $,
+        seq("[", alias($._array_table_second_open, "[")),
+        seq("]", "]"),
+        "array_table",
+        anyOutcome($, "array_table_close"),
+      ),
     _unexpected_separator: () => /,/,
-    _invalid_header_character: () => token(/[,{}]+/),
+    _invalid_header_character: () => /[,{}]+/,
     ...issueRules,
+    ...nextDigitRules,
+    ...brokenDigitRules,
   },
 });
 
@@ -575,21 +595,22 @@ function digit($, rule = $._digit) {
   return alias(rule, $.digit);
 }
 
-function hexdig($) {
-  return alias($._hexdig, $.hexdig);
+function hexEscape($, intro, size) {
+  const broken = (left) => $[`_broken_digits_${left}`];
+  return seq(`\\${intro}`, choice(hexDigits($, size, broken), broken(size)));
 }
 
-function hexEscape($, intro, size) {
-  return seq(
-    `\\${intro}`,
-    choice(
-      alias(new RegExp(`[0-9a-fA-F]{${size}}`), $.hexdig),
-      seq(
-        optional(alias(new RegExp(`[0-9a-fA-F]{1,${size - 1}}`), $.hexdig)),
-        issue($, "invalid_encoding"),
-      ),
+function hexDigits($, size, rest) {
+  return choice(
+    escapeDigits($, size),
+    ...Array.from({ length: size - 1 }, (_, index) =>
+      seq(escapeDigits($, index + 1), rest(size - index - 1)),
     ),
   );
+}
+
+function escapeDigits($, count) {
+  return alias(token(prec(1, new RegExp(`[0-9a-fA-F]{${count}}`))), $.hexdig);
 }
 
 function followedBy(name) {
@@ -597,7 +618,18 @@ function followedBy(name) {
 }
 
 function digitRun($, marker) {
-  return seq(marker, digit($), $._date_element_end);
+  return seq(marker, digit($));
+}
+
+function word($, name) {
+  const failure = issue($, "inner_encoding");
+  return choice(
+    anyOutcome($, name),
+    seq(
+      choice(issue($, `invalid_${name}`), $._word_fragment),
+      repeat1(seq(failure, optional($._word_fragment))),
+    ),
+  );
 }
 
 function junkRun($, start) {
@@ -613,17 +645,7 @@ function junkRun($, start) {
 
 function invalidDigitRun(base) {
   return ($, marker) =>
-    seq(
-      marker,
-      repeat(
-        seq(
-          $[`_invalid_${base}_continuation`],
-          base === "dec"
-            ? choice($._invalid_dec_digit, $._leading_separator)
-            : marker,
-        ),
-      ),
-    );
+    seq(marker, repeat(seq($[`_invalid_${base}_continuation`], marker)));
 }
 
 function bothOutcomes(name, reason, source) {
@@ -649,6 +671,14 @@ function invalidText($) {
   return choice(issue($, "invalid_character"), issue($, "invalid_encoding"));
 }
 
+function bareKeyPart($, failure) {
+  return choice(
+    $.unquoted_key,
+    issue($, "invalid_key_character"),
+    issue($, failure),
+  );
+}
+
 function junk($) {
   return choice(
     issue($, "unexpected_character"),
@@ -660,109 +690,113 @@ function lineIssue($) {
   return anyOutcome($, "line_ending");
 }
 
+function lineBreak($) {
+  return choice($.newline, lineIssue($));
+}
+
 function stringIssue($) {
   return choice(
     anyOutcome($, "escape"),
+    anyOutcome($, "hex_escape"),
     invalidText($),
     issue($, "invalid_unicode_escape"),
   );
 }
 
 function invalidDigit($, base) {
-  return choice(
-    issue($, `invalid_${base}_digit`),
-    issue($, `invalid_${base}_encoding`),
-  );
+  return choice(issue($, `invalid_${base}_digit`), issue($, "inner_encoding"));
 }
 
 function dateElement($, name) {
-  return choice(seq($[`_${name}_start`], digit($)), anyOutcome($, name));
+  return choice(
+    seq(
+      choice(seq($[`_${name}_start`], digit($)), anyOutcome($, name)),
+      repeat($._next_date_digits),
+    ),
+    repeat1($._next_date_digits),
+  );
 }
 
-function numberPart($, leaf, base) {
+function numberPart($, base, leaf = digitLeaves[base]($)) {
   return choice(
     leaf,
     invalidDigit($, base),
-    seq("_", leaf),
+    seq("_", choice(leaf, issue($, "inner_encoding"))),
     issue($, "incomplete_number"),
   );
 }
 
-function numberContinuation($, leaf, base) {
-  return choice(
-    seq($[`_${base}_continuation`], numberPart($, leaf, base)),
-    prec.right(
-      seq(
-        $[`_${base}_junk_start`],
-        repeat1(
-          seq($[`_${base}_junk_continuation`], numberPart($, leaf, base)),
-        ),
-        optional($._number_junk_end),
-      ),
-    ),
-  );
-}
-
-function numberDigits($, leaf, base) {
+function numberDigits($, base) {
   const digits = seq(
-    leaf,
-    repeat(numberContinuation($, leaf, base)),
+    digitLeaves[base]($),
+    repeat($[`_next_${base}_digits`]),
     optional($._number_end),
   );
-  return choice(
-    digits,
-    seq(
-      repeat1(invalidDigit($, base)),
-      optional(seq($._numeric_prefix_digits_start, digits)),
-    ),
-  );
+  return choice(digits, seq(repeat1(invalidDigit($, base)), optional(digits)));
 }
 
 function layout($) {
   return optional($._ws_comment_newline);
 }
 
-function list($, item, separator, itemEnd = []) {
-  const stray = issue($, "stray_close");
-  const extra = seq(layout($), choice(stray, issue($, "unexpected_separator")));
+function trailingLayout($) {
+  return optional(
+    choice(
+      seq($._trailing_layout, $._ws_comment_newline),
+      seq(
+        choice(
+          issue($, "trailing_encoding"),
+          anyOutcome($, "trailing_line_ending"),
+        ),
+        optional($._ws_comment_newline),
+      ),
+    ),
+  );
+}
+
+function separator($) {
+  return seq(",", optional($._extra_separators));
+}
+
+function inlineTableItem($) {
+  return choice(
+    $.keyval,
+    issue($, "unexpected_value"),
+    issue($, "unexpected_encoding"),
+  );
+}
+
+function nextItem($, item, name, ...junk) {
+  return seq(
+    layout($),
+    choice(
+      issue($, "stray_close"),
+      ...junk,
+      seq(separator($), layout($), item),
+      seq(issue($, `missing_${name}`), item),
+    ),
+  );
+}
+
+function list($, item, next) {
   return choice(
     seq(
-      repeat(extra),
+      optional($._extra_separators),
       layout($),
       item,
-      repeat(
-        choice(
-          seq(layout($), stray, ...itemEnd),
-          seq(
-            layout($),
-            choice(",", issue($, `missing_${separator}`)),
-            repeat(extra),
-            layout($),
-            item,
-          ),
-        ),
-      ),
-      optional(seq(layout($), ",", repeat(extra))),
+      repeat(next),
+      optional(seq(layout($), separator($))),
     ),
-    repeat1(extra),
+    $._extra_separators,
   );
 }
 
 function header($, open, close, name, ...partialClose) {
   return seq(
     open,
-    optional($._ws),
-    choice(field("key", $.key), absent($, "key")),
-    repeat(
-      seq(
-        optional($._ws),
-        choice(
-          issue($, "unexpected_header_key"),
-          issue($, "invalid_header_character"),
-        ),
-      ),
-    ),
-    optional($._ws),
+    optional($._gap),
+    choice(seq(field("key", $.key), optional($._key_gap)), absent($, "key")),
+    repeat($._header_junk),
     choice(close, absent($, `${name}_close`), ...partialClose),
   );
 }
@@ -772,7 +806,7 @@ function multiline($, delimiter, body, name) {
     1,
     seq(
       delimiter,
-      optional($.newline),
+      optional(lineBreak($)),
       optional(body),
       choice(delimiter, issue($, `missing_${name}_close`)),
     ),
@@ -780,20 +814,30 @@ function multiline($, delimiter, body, name) {
 }
 
 function multilineText(text, quote) {
-  return interleave(text, seq(quote, optional(quote)));
+  const quotes = seq(quote, optional(quote));
+  return interleave(text, quotes, seq(quotes, repeat1(text)));
 }
 
-function interleave(content, separator) {
+function basicContent($) {
+  return choice($.mlb_content, stringIssue($), lineIssue($));
+}
+
+function basicText($) {
+  return alias($._mlb_text_content, $.mlb_content);
+}
+
+function literalContent($) {
+  return choice($.mll_content, invalidText($), lineIssue($));
+}
+
+function literalText($) {
+  return alias($._mll_text_content, $.mll_content);
+}
+
+function interleave(content, separator, next) {
   return choice(
-    seq(
-      repeat1(content),
-      repeat(seq(separator, repeat1(content))),
-      optional(separator),
-    ),
-    seq(
-      separator,
-      repeat(seq(repeat1(content), separator)),
-      optional(repeat1(content)),
-    ),
+    seq(repeat1(content), repeat(next), optional(separator)),
+    seq(repeat1(next), optional(separator)),
+    separator,
   );
 }

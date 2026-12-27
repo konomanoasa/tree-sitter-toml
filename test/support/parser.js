@@ -75,20 +75,23 @@ function applyEdits(source, edits) {
   return bytes;
 }
 
-function editedLexes(log) {
+function editedWork(log) {
   const [, edited] = log.split(/^parse_after_edit$/m);
   assert.notEqual(
     edited,
     undefined,
     "the debug log must mark the edited parse",
   );
-  return edited.match(/^lex_(external|internal) /gm)?.length ?? 0;
+  return {
+    lexes: edited.match(/^lex_(external|internal) /gm)?.length ?? 0,
+    characters: edited.match(/^ {2}(consume|skip) character:/gm)?.length ?? 0,
+  };
 }
 
 function parseInput(
   source,
   edits = [],
-  { lexes = false, encoding = "utf8" } = {},
+  { work = false, encoding = "utf8" } = {},
 ) {
   const directory = mkdtempSync(join(runtime, "input-"));
   try {
@@ -104,7 +107,7 @@ function parseInput(
       library,
       "--lang-name",
       "toml",
-      ...(lexes ? ["--debug", "normal"] : []),
+      ...(work ? ["--debug", "normal"] : []),
       path,
     ];
     let bytes = Buffer.from(source);
@@ -128,7 +131,7 @@ function parseInput(
     }
     return {
       ...parseCst(parsed[0], bytes, encoding),
-      ...(lexes && { lexes: editedLexes(result.stderr) }),
+      ...(work && { work: editedWork(result.stderr) }),
     };
   } finally {
     rmSync(directory, { recursive: true, force: true });

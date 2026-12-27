@@ -264,6 +264,300 @@ for (const [sequence, leaves] of [
   }
 }
 
+for (const { name, source, edit, issues, leaves } of [
+  {
+    name: "digits after a decoding failure complete the escape",
+    source: 'a="\\u12\xff345"',
+    edit: { byte: 7, deleteBytes: 1, insert: "" },
+    issues: [["escaped", "invalid_syntax", "invalid_encoding", 7, 8]],
+    leaves: [
+      ["\\u", 3, 5],
+      ["hexdig", 5, 7],
+      ["invalid_encoding", 7, 8],
+      ["hexdig", 8, 10],
+      ["basic_unescaped", 10, 11],
+    ],
+  },
+  {
+    name: "an escape keeps the digits around every decoding failure",
+    source: 'a="\\U\xff0\xfe1y"',
+    edit: { byte: 7, deleteBytes: 1, insert: "" },
+    issues: [
+      ["escaped", "invalid_syntax", "invalid_encoding", 5, 6],
+      ["escaped", "invalid_syntax", "invalid_encoding", 7, 8],
+    ],
+    leaves: [
+      ["\\U", 3, 5],
+      ["invalid_encoding", 5, 6],
+      ["hexdig", 6, 7],
+      ["invalid_encoding", 7, 8],
+      ["hexdig", 8, 9],
+      ["basic_unescaped", 9, 10],
+    ],
+  },
+  {
+    name: "a decoding failure after the last digit is outside the escape",
+    source: 'a="\\x4\xff1\xfe"',
+    edit: { byte: 8, deleteBytes: 1, insert: "" },
+    issues: [
+      ["escaped", "invalid_syntax", "invalid_encoding", 6, 7],
+      ["basic_string", "invalid_syntax", "invalid_encoding", 8, 9],
+    ],
+    leaves: [
+      ["\\x", 3, 5],
+      ["hexdig", 5, 6],
+      ["invalid_encoding", 6, 7],
+      ["hexdig", 7, 8],
+      ["invalid_encoding", 8, 9],
+    ],
+  },
+  {
+    name: "a line-ending backslash keeps a decoding failure before its newline",
+    source: 'a="""\\ \xff \n z"""',
+    edit: { byte: 8, deleteBytes: 1, insert: "" },
+    issues: [["mlb_escaped_nl", "invalid_syntax", "invalid_encoding", 7, 8]],
+    leaves: [
+      ["\\", 5, 6],
+      ["invalid_encoding", 7, 8],
+      ["newline", 9, 10],
+      ["basic_unescaped", 11, 12],
+    ],
+  },
+  {
+    name: "a line-ending backslash owns blanks after a CR without LF",
+    source: 'a="""\\ \r\t\n z"""',
+    edit: { byte: 7, deleteBytes: 1, insert: "\n" },
+    issues: [["mlb_escaped_nl", "invalid_syntax", "invalid_line_ending", 7, 8]],
+    leaves: [
+      ["\\", 5, 6],
+      ["invalid_line_ending", 7, 8],
+      ["newline", 9, 10],
+      ["basic_unescaped", 11, 12],
+    ],
+  },
+  {
+    name: "a line-ending backslash ends at text after a decoding failure",
+    source: 'a="""\\\t\xffz"""',
+    edit: { byte: 7, deleteBytes: 1, insert: "\n" },
+    issues: [["mlb_escaped_nl", "invalid_syntax", "invalid_encoding", 7, 8]],
+    leaves: [
+      ["\\", 5, 6],
+      ["invalid_encoding", 7, 8],
+      ["basic_unescaped", 8, 9],
+    ],
+  },
+  {
+    name: "digits before a decoding failure alone rule out a scalar value",
+    source: 'a="\\ud8\xff00"',
+    edit: { byte: 7, deleteBytes: 1, insert: "" },
+    issues: [
+      ["basic_string", "invalid_syntax", "invalid_escape", 3, 10],
+      ["escaped", "invalid_syntax", "invalid_encoding", 7, 8],
+    ],
+    leaves: [
+      ["\\u", 3, 5],
+      ["hexdig", 5, 7],
+      ["invalid_encoding", 7, 8],
+      ["hexdig", 8, 10],
+    ],
+  },
+  {
+    name: "a decoding failure keeps a separator inside closed extra quotes",
+    source: 'a={b=1 "x\xff,y" z}',
+    edit: { byte: 12, deleteBytes: 1, insert: "" },
+    issues: [
+      ["inline_table_keyvals", "invalid_syntax", "invalid_character", 7, 9],
+      ["inline_table_keyvals", "invalid_syntax", "invalid_encoding", 9, 10],
+      ["inline_table_keyvals", "invalid_syntax", "invalid_character", 10, 13],
+      ["inline_table_keyvals", "invalid_syntax", "invalid_character", 14, 15],
+    ],
+    leaves: [
+      ["unquoted_key", 3, 4],
+      ["=", 4, 5],
+      ["digit", 5, 6],
+      ["invalid_character", 7, 9],
+      ["invalid_encoding", 9, 10],
+      ["invalid_character", 10, 13],
+      ["invalid_character", 14, 15],
+      ["}", 15, 16],
+    ],
+  },
+  {
+    name: "a decoding failure keeps a comment marker inside closed extra quotes",
+    source: "a=1 '\xff#' z",
+    edit: { byte: 7, deleteBytes: 1, insert: "" },
+    issues: [
+      ["expression", "invalid_syntax", "invalid_character", 4, 5],
+      ["expression", "invalid_syntax", "invalid_encoding", 5, 6],
+      ["expression", "invalid_syntax", "invalid_character", 6, 8],
+      ["expression", "invalid_syntax", "invalid_character", 9, 10],
+    ],
+    leaves: [
+      ["invalid_character", 4, 5],
+      ["invalid_encoding", 5, 6],
+      ["invalid_character", 6, 8],
+      ["invalid_character", 9, 10],
+    ],
+  },
+  {
+    name: "a quote on the line after an unclosed quote and a decoding failure opens a key",
+    source: 'a={b=1 "\xff\n"c"=2}',
+    edit: { byte: 8, deleteBytes: 1, insert: "" },
+    issues: [
+      ["inline_table_keyvals", "invalid_syntax", "invalid_character", 7, 8],
+      ["inline_table_keyvals", "invalid_syntax", "invalid_encoding", 8, 9],
+      [
+        "inline_table_keyvals",
+        "invalid_syntax",
+        "missing_inline_table_separator",
+        10,
+        10,
+      ],
+    ],
+    leaves: [
+      ["unquoted_key", 3, 4],
+      ["=", 4, 5],
+      ["digit", 5, 6],
+      ["invalid_character", 7, 8],
+      ["invalid_encoding", 8, 9],
+      ["newline", 9, 10],
+      ["missing_inline_table_separator", 10, 10],
+      ["basic_unescaped", 11, 12],
+      ["=", 13, 14],
+      ["digit", 14, 15],
+      ["}", 15, 16],
+    ],
+  },
+  {
+    name: "a decoding failure takes the place of the value before an extra closing delimiter and a separator",
+    source: "a=[1,\xff},2]",
+    edit: { byte: 7, deleteBytes: 1, insert: "" },
+    issues: [
+      ["val", "invalid_syntax", "invalid_encoding", 5, 6],
+      ["array_values", "invalid_syntax", "invalid_character", 6, 7],
+    ],
+    leaves: [
+      ["digit", 3, 4],
+      [",", 4, 5],
+      ["invalid_encoding", 5, 6],
+      ["invalid_character", 6, 7],
+      [",", 7, 8],
+      ["digit", 8, 9],
+      ["]", 9, 10],
+    ],
+  },
+  {
+    name: "a decoding failure takes the place of the key/value before an extra closing delimiter on the next line",
+    source: "a={\xff\n],b=1}",
+    edit: { byte: 6, deleteBytes: 1, insert: "" },
+    issues: [
+      ["inline_table_keyvals", "invalid_syntax", "invalid_encoding", 3, 4],
+      ["inline_table_keyvals", "invalid_syntax", "invalid_character", 5, 6],
+    ],
+    leaves: [
+      ["invalid_encoding", 3, 4],
+      ["newline", 4, 5],
+      ["invalid_character", 5, 6],
+      [",", 6, 7],
+      ["unquoted_key", 7, 8],
+      ["=", 8, 9],
+      ["digit", 9, 10],
+      ["}", 10, 11],
+    ],
+  },
+  {
+    name: "a decoding failure before an extra closing delimiter at EOF is no value",
+    source: "a=[\xff}",
+    edit: { byte: 5, deleteBytes: 0, insert: "," },
+    issues: [
+      ["array_values", "invalid_syntax", "invalid_encoding", 3, 4],
+      ["array_values", "invalid_syntax", "invalid_character", 4, 5],
+      ["array", "incomplete_syntax", "missing_array_close", 5, 5],
+    ],
+    leaves: [
+      ["invalid_encoding", 3, 4],
+      ["invalid_character", 4, 5],
+      ["missing_array_close", 5, 5],
+    ],
+  },
+  {
+    name: "every zero before the last digit is a leading zero",
+    source: "a = 00_07\n",
+    edit: { byte: 8, deleteBytes: 1, insert: "" },
+    issues: [
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 4, 6],
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 7, 8],
+    ],
+    leaves: [
+      ["digit", 4, 6],
+      ["_", 6, 7],
+      ["digit", 7, 8],
+      ["digit", 8, 9],
+      ["newline", 9, 10],
+    ],
+  },
+  {
+    name: "a zero stays a leading zero when only a broken digit and separators precede the last digit",
+    source: "a = 0_\xff_7\n",
+    edit: { byte: 8, deleteBytes: 1, insert: "" },
+    issues: [
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 4, 5],
+      ["unsigned_dec_int", "invalid_syntax", "invalid_encoding", 6, 7],
+    ],
+    leaves: [
+      ["digit", 4, 5],
+      ["_", 5, 6],
+      ["invalid_encoding", 6, 7],
+      ["_", 7, 8],
+      ["digit", 8, 9],
+      ["newline", 9, 10],
+    ],
+  },
+  {
+    name: "a decoding failure after a base prefix keeps the number before an extra assignment operator",
+    source: "a = 0x\xff1=2\n",
+    edit: { byte: 7, deleteBytes: 1, insert: "" },
+    issues: [
+      ["hex_int", "invalid_syntax", "invalid_encoding", 6, 7],
+      ["expression", "invalid_syntax", "invalid_character", 8, 10],
+    ],
+    leaves: [
+      ["0x", 4, 6],
+      ["invalid_encoding", 6, 7],
+      ["hexdig", 7, 8],
+      ["invalid_character", 8, 10],
+      ["newline", 10, 11],
+    ],
+  },
+]) {
+  test(`toml: ${name}`, () => {
+    const bytes = Buffer.from(source, "latin1");
+    const result = parse(bytes);
+    assert.equal(result.hasError, false, result.cst);
+    assert.deepEqual(result.issues, issues);
+    const parents = new Set(result.nodes.map(({ parent }) => parent));
+    assert.deepEqual(
+      result.nodes
+        .filter(
+          ({ kind, start }, index) =>
+            !parents.has(index) && start >= 3 && !kind.includes('"'),
+        )
+        .map(({ kind, start, end }) => [kind, start, end]),
+      leaves,
+    );
+    const { byte, deleteBytes, insert } = edit;
+    assertIncrementalEqualsFresh(
+      bytes,
+      [edit],
+      Buffer.concat([
+        bytes.subarray(0, byte),
+        Buffer.from(insert),
+        bytes.subarray(byte + deleteBytes),
+      ]),
+    );
+  });
+}
+
 test("closing recovery keeps decoding failures separate from adjacent junk", () => {
   const result = parse(Buffer.from("a={b=1 x]\xff]}", "latin1"));
   assert.equal(result.hasError, false, result.cst);
@@ -667,6 +961,22 @@ const boundaryCases = [
     [["unsigned_dec_int", "incomplete_syntax", "invalid_number", 5, 6]],
   ],
   [
+    "trailing separator after a digit behind leading zeros at EOF",
+    "a = 007_",
+    [
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 4, 6],
+      ["unsigned_dec_int", "incomplete_syntax", "invalid_number", 7, 8],
+    ],
+  ],
+  [
+    "trailing separator after only zeros at EOF cannot be completed",
+    "a = 0_0_",
+    [
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 4, 5],
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 7, 8],
+    ],
+  ],
+  [
     "trailing separator before closing",
     "a=[1_]",
     [["unsigned_dec_int", "invalid_syntax", "invalid_number", 4, 5]],
@@ -757,10 +1067,17 @@ const boundaryCases = [
   [
     "bare CR after multiline backslash",
     'a = """x\\\ry"""',
-    [
-      ["ml_basic_body", "invalid_syntax", "invalid_escape", 8, 9],
-      ["ml_basic_body", "invalid_syntax", "invalid_line_ending", 9, 10],
-    ],
+    [["mlb_escaped_nl", "invalid_syntax", "invalid_line_ending", 9, 10]],
+  ],
+  [
+    "bare CR after a multiline basic string delimiter",
+    'a = """\rx"""',
+    [["ml_basic_string", "invalid_syntax", "invalid_line_ending", 7, 8]],
+  ],
+  [
+    "bare CR after a multiline literal string delimiter",
+    "a = '''\rx'''",
+    [["ml_literal_string", "invalid_syntax", "invalid_line_ending", 7, 8]],
   ],
   [
     "empty string before CRLF",
@@ -926,6 +1243,11 @@ const boundaryCases = [
     "five leading-zero digits cannot become a date",
     "a=01000",
     [["unsigned_dec_int", "invalid_syntax", "invalid_number", 2, 3]],
+  ],
+  [
+    "the last zero of an all-zero integer is its value",
+    "a=000\n",
+    [["unsigned_dec_int", "invalid_syntax", "invalid_number", 2, 4]],
   ],
   [
     "signed leading-zero digits cannot become a date",
@@ -1164,6 +1486,55 @@ const issueRecoveryCases = [
     source,
     [["zero_prefixable_int", "invalid_syntax", "invalid_number", 5, 8]],
   ]),
+  ...["_", "_?", "?_?"].map((run) => [
+    `fractional word junk keeps an exponent letter after ${run}`,
+    `a=1.5x?${run}e5`,
+    [
+      [
+        "zero_prefixable_int",
+        "invalid_syntax",
+        "invalid_number",
+        5,
+        8 + run.length,
+      ],
+    ],
+  ]),
+  ...["_key", "_", "__key", "_key.x"].flatMap((key) =>
+    ["a=1?", "a=1x?", "a=1_?"].map((value) => [
+      `numeric junk yields to a key that starts with an underscore: ${value}${key}`,
+      `${value}${key}=2`,
+      [
+        [
+          "unsigned_dec_int",
+          "invalid_syntax",
+          "invalid_number",
+          3,
+          value.length,
+        ],
+        [
+          "toml",
+          "invalid_syntax",
+          "missing_newline",
+          value.length,
+          value.length,
+        ],
+      ],
+    ]),
+  ),
+  [
+    "numeric junk yields to an underscore key with a missing segment",
+    "a=1?_.=2",
+    [
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 3, 4],
+      ["toml", "invalid_syntax", "missing_newline", 4, 4],
+      ["dotted_key", "invalid_syntax", "missing_key", 6, 6],
+    ],
+  ],
+  [
+    "numeric junk leaves the digit separator next to a digit",
+    "a=1?__5",
+    [["unsigned_dec_int", "invalid_syntax", "invalid_number", 3, 5]],
+  ],
   ...["hex_int", "oct_int", "bin_int"].map((owner, index) => [
     `${owner} word junk yields to an assignment after punctuation`,
     `a=0${["x", "o", "b"][index]}1x?key=2`,
@@ -1242,6 +1613,28 @@ const issueRecoveryCases = [
     ],
   ],
   [
+    "inline text after a newline and a comment remains junk",
+    "a={b=true\nx #c\ny}",
+    [
+      ["inline_table_keyvals", "invalid_syntax", "invalid_character", 10, 11],
+      ["inline_table_keyvals", "invalid_syntax", "invalid_character", 15, 16],
+    ],
+  ],
+  [
+    "inline junk after a newline ends before a confirmed assignment",
+    "a={b=true\n;key=2}",
+    [
+      ["inline_table_keyvals", "invalid_syntax", "invalid_character", 10, 11],
+      [
+        "inline_table_keyvals",
+        "invalid_syntax",
+        "missing_inline_table_separator",
+        11,
+        11,
+      ],
+    ],
+  ],
+  [
     "inline glued junk preserves the comma and following keyval",
     "a={b=truex,x=2}",
     [["inline_table_keyvals", "invalid_syntax", "invalid_character", 9, 10]],
@@ -1277,6 +1670,22 @@ const issueRecoveryCases = [
     "missing fractional digits preserve the following real exponent",
     "a=1.e5",
     [["frac", "invalid_syntax", "missing_digits", 4, 4]],
+  ],
+  [
+    "missing fractional digits keep an assignment-like exponent letter",
+    "a=1.e=2",
+    [
+      ["frac", "invalid_syntax", "missing_digits", 4, 4],
+      ["zero_prefixable_int", "invalid_syntax", "invalid_number", 5, 6],
+    ],
+  ],
+  [
+    "missing digits after a sign keep an assignment-like exponent letter",
+    "a=-e=2",
+    [
+      ["dec_int", "invalid_syntax", "missing_digits", 3, 3],
+      ["zero_prefixable_int", "invalid_syntax", "invalid_number", 4, 5],
+    ],
   ],
 
   [
@@ -1448,6 +1857,54 @@ const issueRecoveryCases = [
     [["toml", "invalid_syntax", "missing_newline", 7, 7]],
   ],
   [
+    "hyphen after a four-digit integer becomes a key",
+    "a=1979-x=1",
+    [["toml", "invalid_syntax", "missing_newline", 6, 6]],
+  ],
+  [
+    "incomplete date suffix becomes a key",
+    "a=1979-05=1",
+    [["toml", "invalid_syntax", "missing_newline", 6, 6]],
+  ],
+  [
+    "complete date stays whole before a stray assignment operator",
+    "a=1979-05-27=1",
+    [["expression", "invalid_syntax", "invalid_character", 12, 14]],
+  ],
+  [
+    "base prefix letter after zero becomes a key",
+    "a=0b=1",
+    [["toml", "invalid_syntax", "missing_newline", 3, 3]],
+  ],
+  [
+    "key that starts with a base prefix letter stays whole after zero",
+    "a=0output.x = 1",
+    [["toml", "invalid_syntax", "missing_newline", 3, 3]],
+  ],
+  [
+    "base prefix with a digit stays a number before a key",
+    "a=0x1g=1",
+    [["toml", "invalid_syntax", "missing_newline", 5, 5]],
+  ],
+  [
+    "inline base prefix letter after zero becomes a key",
+    "a={b=0x=1}",
+    [
+      [
+        "inline_table_keyvals",
+        "invalid_syntax",
+        "missing_inline_table_separator",
+        6,
+        6,
+      ],
+    ],
+  ],
+  [
+    "array base prefix keeps its number before an assignment operator",
+    "a=[0x=1]",
+    [["hex_int", "invalid_syntax", "invalid_number", 5, 6]],
+  ],
+  [
     "array date delimiter stays a delimiter before an assignment",
     "a=[1979-05-27T=1]",
     [
@@ -1488,6 +1945,37 @@ const issueRecoveryCases = [
     [
       ["expression", "invalid_syntax", "invalid_character", 6, 11],
       ["toml", "invalid_syntax", "missing_newline", 12, 12],
+    ],
+  ],
+  [
+    "a key after an unclosed escaped quote is confirmed",
+    'a=1 "\\" x=2',
+    [
+      ["expression", "invalid_syntax", "invalid_character", 4, 7],
+      ["toml", "invalid_syntax", "missing_newline", 8, 8],
+    ],
+  ],
+  [
+    "an unclosed quote does not hide a quoted key on the next line",
+    'a={b=1 "x , \nc=true "y"=2}',
+    [
+      ["inline_table_keyvals", "invalid_syntax", "invalid_character", 7, 9],
+      [
+        "inline_table_keyvals",
+        "invalid_syntax",
+        "missing_inline_table_separator",
+        20,
+        20,
+      ],
+    ],
+  ],
+  [
+    "an unclosed quote does not hide a quoted key after a multiline value",
+    "a=1 \"x b='''\n''' \"y\"=2",
+    [
+      ["expression", "invalid_syntax", "invalid_character", 4, 6],
+      ["toml", "invalid_syntax", "missing_newline", 7, 7],
+      ["toml", "invalid_syntax", "missing_newline", 17, 17],
     ],
   ],
   [
