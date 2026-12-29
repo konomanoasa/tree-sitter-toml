@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import language from "@konomanoasa/tree-sitter-toml";
-import Parser from "tree-sitter";
+import { snapshot } from "./support/cst.js";
 import {
   applyEdits,
   assertFresh,
   assertIncrementalEqualsFresh,
+  createParser,
   parse,
   parseHistory,
 } from "./support/parser.js";
@@ -952,7 +952,6 @@ test("toml: an edit after a finished date-time or junk run reuses the following 
       deleteBytes: 1,
       insert: "x",
     },
-    // The lines after the first are a single subtree.
     { line: "a = 1", row: 0, column: 5, deleteBytes: 0, insert: ' "' },
     { line: "a = 1 # c", row: 0, column: 6, deleteBytes: 0, insert: '" ' },
     { line: 'a = "x"', row: 0, column: 4, deleteBytes: 1, insert: "" },
@@ -1585,18 +1584,6 @@ test("toml issues: editing a normal key character splits and rejoins an invalid 
   ]);
 });
 
-function snapshot(node) {
-  return [
-    node.type,
-    node.startIndex,
-    node.endIndex,
-    node.children.map((child, index) => [
-      node.fieldNameForChild(index),
-      snapshot(child),
-    ]),
-  ];
-}
-
 for (const { name, owner, open, unit, count, close, parts } of [
   {
     name: "decimal digits between invalid characters",
@@ -1681,9 +1668,8 @@ for (const { name, owner, open, unit, count, close, parts } of [
   },
 ])
   test(`toml: resuming a stopped parse keeps each field on its own part in ${name}`, () => {
-    const parser = new Parser();
-    parser.setLanguage(language);
-    // The runtime can stop once in 100 steps; the newlines move those points.
+    const parser = createParser();
+    // Newlines shift the 100-step checkpoints.
     for (let lines = 0; lines < 40; lines++) {
       const source = "\n".repeat(lines) + open + unit.repeat(count) + close;
       const { rootNode } = parser.parse(source);

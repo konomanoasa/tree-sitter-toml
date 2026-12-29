@@ -10,6 +10,8 @@
 [Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for
 Tom's Obvious Minimal Language 1.1.0.
 
+This grammar was written from scratch.
+
 ## Installation
 
 ```sh
