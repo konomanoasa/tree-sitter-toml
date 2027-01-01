@@ -119,7 +119,7 @@ for (const [name, prefix, suffix, owner] of [
   ["exponent before its sign", "a=1e", "+2", "float_exp_part"],
   ["digits before a decimal point", "a=1", ".5", "unsigned_dec_int"],
   ["digits before an exponent", "a=1", "e5", "unsigned_dec_int"],
-  ["a number after its sign", "a=+", "1", "dec_int"],
+  ["a number after its sign", "a=+", "1", "unsigned_dec_int"],
   ["a number after a digit separator", "a=1_", "2", "unsigned_dec_int"],
   ["a year", "a=19", "79-05-27", "date_fullyear"],
   ["a year before its separator", "a=1979", "-05-27", "date_fullyear"],
@@ -237,7 +237,101 @@ test("a UTF-16 buffer boundary inside a character preserves the original leaf bo
       const message = JSON.stringify({ source, bufferSize });
       assert.deepEqual(snapshot(root), expectedTree, message);
       assert.equal(root.hasError, false, message);
-      assert.equal(root.descendantForIndex(index).text, expected, message);
+      const leaf = root.descendantForIndex(index, index + 1);
+      assert.equal(leaf.text, expected, message);
+    }
+  }
+});
+
+for (const { name, source, edits, keys } of [
+  {
+    name: "deleting half of a character that ends a key lookahead",
+    source: "a=1979-05-27Tk😀=1\n",
+    edits: [{ index: 15, deleteCount: 1, insert: "" }],
+    keys: ["a", "Tk\ud83d"],
+  },
+  {
+    name: "a dot behind a reparsed key and a decoding failure",
+    source: '""\ud800 =',
+    edits: [
+      { index: 5, deleteCount: 0, insert: "" },
+      { index: 4, deleteCount: 1, insert: "." },
+    ],
+    keys: ['""\ud800 .'],
+  },
+]) {
+  test(`UTF-16 edits preserve fresh parsing: ${name}`, () => {
+    const parser = createParser();
+    let text = source;
+    let tree = parser.parse(text);
+    for (const { index, deleteCount, insert } of edits) {
+      const oldEndIndex = index + deleteCount;
+      const newEndIndex = index + insert.length;
+      tree.edit({
+        startIndex: index,
+        oldEndIndex,
+        newEndIndex,
+        startPosition: { row: 0, column: index },
+        oldEndPosition: { row: 0, column: oldEndIndex },
+        newEndPosition: { row: 0, column: newEndIndex },
+      });
+      text = text.slice(0, index) + insert + text.slice(oldEndIndex);
+      tree = parser.parse(text, tree);
+      assert.deepEqual(
+        snapshot(tree.rootNode),
+        snapshot(parser.parse(text).rootNode),
+      );
+    }
+    assert.deepEqual(
+      tree.rootNode.descendantsOfType("key").map((key) => key.text),
+      keys,
+    );
+  });
+}
+
+test("included ranges have the structure of their joined text", () => {
+  const parser = createParser();
+  const gap = "=[";
+  const outline = (node, place) => [
+    node.type,
+    place(node.startIndex),
+    place(node.endIndex),
+    node.children.map((child, index) => [
+      node.fieldNameForChild(index),
+      outline(child, place),
+    ]),
+  ];
+  const point = (text, index) => {
+    const lines = text.slice(0, index).split("\n");
+    return { row: lines.length - 1, column: lines.at(-1).length };
+  };
+  for (const source of [
+    'a=1 "x\ud800 y=2"\nb=2',
+    'a={b=1 "\ud800" .c=2}\n',
+    "[a.b]\na = 0x1F\nb = 1979-05-27 07:32:00\n",
+    'a = ["""x\\\n y""", {b=2}] # c\n',
+  ]) {
+    const joined = outline(parser.parse(source).rootNode, (index) => index);
+    for (let split = 1; split < source.length; split++) {
+      const text = source.slice(0, split) + gap + source.slice(split);
+      const next = split + gap.length;
+      const includedRanges = [
+        [0, split],
+        [next, text.length],
+      ].map(([startIndex, endIndex]) => ({
+        startIndex,
+        endIndex,
+        startPosition: point(text, startIndex),
+        endPosition: point(text, endIndex),
+      }));
+      const { rootNode } = parser.parse(text, null, { includedRanges });
+      const place = (index) =>
+        index <= split ? index : Math.max(split, index - gap.length);
+      assert.deepEqual(
+        outline(rootNode, place),
+        joined,
+        JSON.stringify({ source, split }),
+      );
     }
   }
 });
@@ -528,6 +622,67 @@ for (const { name, source, edit, issues, leaves } of [
     ],
   },
   {
+    name: "a value after a missing array separator owns the decoding failure before it",
+    source: "a=[1 \xff2]",
+    edit: { byte: 4, deleteBytes: 0, insert: "," },
+    issues: [
+      ["array_values", "invalid_syntax", "missing_array_separator", 5, 5],
+      ["val", "invalid_syntax", "invalid_encoding", 5, 6],
+    ],
+    leaves: [
+      ["digit", 3, 4],
+      ["missing_array_separator", 5, 5],
+      ["invalid_encoding", 5, 6],
+      ["digit", 6, 7],
+      ["]", 7, 8],
+    ],
+  },
+  {
+    name: "a decoding failure between adjacent values belongs to the second value",
+    source: "a=[true\xfftrue]",
+    edit: { byte: 7, deleteBytes: 0, insert: "," },
+    issues: [
+      ["array_values", "invalid_syntax", "missing_array_separator", 7, 7],
+      ["val", "invalid_syntax", "invalid_encoding", 7, 8],
+    ],
+    leaves: [
+      ["true", 3, 7],
+      ["missing_array_separator", 7, 7],
+      ["invalid_encoding", 7, 8],
+      ["true", 8, 12],
+      ["]", 12, 13],
+    ],
+  },
+  {
+    name: "a decoding failure after an extra equals sign stays before the same value",
+    source: "a=[=\xff1]",
+    edit: { byte: 3, deleteBytes: 1, insert: "" },
+    issues: [
+      ["val", "invalid_syntax", "invalid_character", 3, 4],
+      ["val", "invalid_syntax", "invalid_encoding", 4, 5],
+    ],
+    leaves: [
+      ["invalid_character", 3, 4],
+      ["invalid_encoding", 4, 5],
+      ["digit", 5, 6],
+      ["]", 6, 7],
+    ],
+  },
+  {
+    name: "a value after a missing assignment operator owns the decoding failure before it",
+    source: "abc \xff1",
+    edit: { byte: 4, deleteBytes: 0, insert: "=" },
+    issues: [
+      ["keyval", "invalid_syntax", "missing_assignment_operator", 4, 4],
+      ["val", "invalid_syntax", "invalid_encoding", 4, 5],
+    ],
+    leaves: [
+      ["missing_assignment_operator", 4, 4],
+      ["invalid_encoding", 4, 5],
+      ["digit", 5, 6],
+    ],
+  },
+  {
     name: "every zero before the last digit is a leading zero",
     source: "a = 00_07\n",
     edit: { byte: 8, deleteBytes: 1, insert: "" },
@@ -561,6 +716,28 @@ for (const { name, source, edit, issues, leaves } of [
     ],
   },
   {
+    name: "an equals sign after a broken integer ends it before a decimal point",
+    source: "a=[1-\xff=1.5]",
+    edit: { byte: 8, deleteBytes: 1, insert: "" },
+    issues: [
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 4, 5],
+      ["unsigned_dec_int", "invalid_syntax", "invalid_encoding", 5, 6],
+      ["val", "invalid_syntax", "invalid_character", 6, 7],
+      ["array_values", "invalid_syntax", "missing_array_separator", 7, 7],
+    ],
+    leaves: [
+      ["digit", 3, 4],
+      ["invalid_number", 4, 5],
+      ["invalid_encoding", 5, 6],
+      ["invalid_character", 6, 7],
+      ["missing_array_separator", 7, 7],
+      ["digit", 7, 8],
+      [".", 8, 9],
+      ["digit", 9, 10],
+      ["]", 10, 11],
+    ],
+  },
+  {
     name: "a decoding failure after a base prefix keeps the number before an extra assignment operator",
     source: "a = 0x\xff1=2\n",
     edit: { byte: 7, deleteBytes: 1, insert: "" },
@@ -574,6 +751,108 @@ for (const { name, source, edit, issues, leaves } of [
       ["hexdig", 7, 8],
       ["invalid_character", 8, 10],
       ["newline", 10, 11],
+    ],
+  },
+  {
+    name: "a decoding failure before a decimal point stands for the integer digits",
+    source: "a=\xff.5",
+    edit: { byte: 2, deleteBytes: 1, insert: "" },
+    issues: [["float", "invalid_syntax", "invalid_encoding", 2, 3]],
+    leaves: [
+      [".", 3, 4],
+      ["digit", 4, 5],
+    ],
+  },
+  {
+    name: "a digit separator may follow a decoding failure that stands for digits",
+    source: "a=0x\xff_1",
+    edit: { byte: 4, deleteBytes: 1, insert: "" },
+    issues: [["hex_int", "invalid_syntax", "invalid_encoding", 4, 5]],
+    leaves: [
+      ["invalid_encoding", 4, 5],
+      ["_", 5, 6],
+      ["hexdig", 6, 7],
+    ],
+  },
+  {
+    name: "a zero after a decoding failure that stands for digits is no leading zero",
+    source: "a=-\xff07",
+    edit: { byte: 3, deleteBytes: 1, insert: "" },
+    issues: [["unsigned_dec_int", "invalid_syntax", "invalid_encoding", 3, 4]],
+    leaves: [
+      ["invalid_encoding", 3, 4],
+      ["digit", 4, 6],
+    ],
+  },
+  {
+    name: "a zero is no leading zero when a decoding failure follows it directly",
+    source: "a=0\xff1",
+    edit: { byte: 3, deleteBytes: 1, insert: "" },
+    issues: [["unsigned_dec_int", "invalid_syntax", "invalid_encoding", 3, 4]],
+    leaves: [
+      ["invalid_encoding", 3, 4],
+      ["digit", 4, 5],
+    ],
+  },
+  {
+    name: "a digit separator between a zero and a decoding failure is invalid",
+    source: "a=0_\xff",
+    edit: { byte: 5, deleteBytes: 0, insert: "7" },
+    issues: [
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 3, 4],
+      ["unsigned_dec_int", "invalid_syntax", "invalid_encoding", 4, 5],
+    ],
+    leaves: [
+      ["invalid_number", 3, 4],
+      ["invalid_encoding", 4, 5],
+    ],
+  },
+  {
+    name: "a key may follow a decoding failure that stands for fraction digits",
+    source: "a=1.\xffk=2",
+    edit: { byte: 4, deleteBytes: 1, insert: "" },
+    issues: [
+      ["zero_prefixable_int", "invalid_syntax", "invalid_encoding", 4, 5],
+      ["toml", "invalid_syntax", "missing_newline", 5, 5],
+    ],
+    leaves: [
+      [".", 3, 4],
+      ["invalid_encoding", 4, 5],
+      ["missing_newline", 5, 5],
+      ["unquoted_key", 5, 6],
+      ["=", 6, 7],
+      ["digit", 7, 8],
+    ],
+  },
+  {
+    name: "an exponent letter after a decoding failure that stands for digits may start a key",
+    source: "a=-\xffe=2",
+    edit: { byte: 5, deleteBytes: 1, insert: "" },
+    issues: [
+      ["unsigned_dec_int", "invalid_syntax", "invalid_encoding", 3, 4],
+      ["toml", "invalid_syntax", "missing_newline", 4, 4],
+    ],
+    leaves: [
+      ["invalid_encoding", 3, 4],
+      ["missing_newline", 4, 4],
+      ["unquoted_key", 4, 5],
+      ["=", 5, 6],
+      ["digit", 6, 7],
+    ],
+  },
+  {
+    name: "an exponent may follow a decoding failure after invalid integer characters",
+    source: "a=1-\xffe5",
+    edit: { byte: 4, deleteBytes: 1, insert: "" },
+    issues: [
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 3, 4],
+      ["unsigned_dec_int", "invalid_syntax", "invalid_encoding", 4, 5],
+    ],
+    leaves: [
+      ["invalid_number", 3, 4],
+      ["invalid_encoding", 4, 5],
+      ["e", 5, 6],
+      ["digit", 6, 7],
     ],
   },
 ]) {

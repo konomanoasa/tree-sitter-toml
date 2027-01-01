@@ -1428,3 +1428,71 @@ a = 2026-01-01T9
               issue: (syntax_issue
                 (incomplete_syntax
                   (missing_digits))))))))))
+
+==================
+Missing hour before the rest of a time
+==================
+a = 2026-09-20T:32:01Z
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (date_time
+          (offset_date_time
+            (full_date
+              (date_fullyear
+                (digit))
+              (date_month
+                (digit))
+              (date_mday
+                (digit)))
+            (time_delim)
+            (full_time
+              (partial_time
+                issue: (syntax_issue
+                  (invalid_syntax
+                    (missing_digits)))
+                (time_minute
+                  (digit))
+                (time_second
+                  (digit)))
+              (time_offset))))))))
+
+==================
+Missing time before an offset
+==================
+a = 2026-09-20T-09:00
+---
+
+(toml
+  (expression
+    (keyval
+      key: (key
+        (simple_key
+          (unquoted_key)))
+      value: (val
+        (date_time
+          (offset_date_time
+            (full_date
+              (date_fullyear
+                (digit))
+              (date_month
+                (digit))
+              (date_mday
+                (digit)))
+            (time_delim)
+            (full_time
+              issue: (syntax_issue
+                (invalid_syntax
+                  (missing_digits)))
+              (time_offset
+                (time_numoffset
+                  (time_hour
+                    (digit))
+                  (time_minute
+                    (digit)))))))))))

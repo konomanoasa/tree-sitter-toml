@@ -47,6 +47,7 @@ for (const [name, value] of dateTimeCases) {
 
 for (const sequence of [
   String.raw`\uD800`,
+  String.raw`\uD999`,
   String.raw`\uDFFF`,
   String.raw`\U0000D800`,
   String.raw`\U00110000`,
@@ -105,6 +106,11 @@ const cases = [
     "adjacent forbidden comment characters form one issue",
     "# x\u0001\u0002y",
     [["comment", "invalid_syntax", "invalid_character", 3, 5]],
+  ],
+  [
+    "the first and last non-ASCII characters are text",
+    'a="\u0080\ud7ff\ue000\u{10ffff}" # \u0080\ud7ff\ue000\u{10ffff}',
+    [],
   ],
   [
     "numeric violations stop before normal digits",
@@ -482,6 +488,36 @@ const boundaryCases = [
       ["partial_time", "incomplete_syntax", "missing_time_separator", 16, 16],
       ["partial_time", "incomplete_syntax", "missing_digits", 16, 16],
     ],
+  ],
+  [
+    "the highest first digit of a day awaits its second digit",
+    "a=1979-05-3",
+    [["date_mday", "incomplete_syntax", "invalid_date_time", 10, 11]],
+  ],
+  [
+    "a first digit beyond the range of a day is invalid",
+    "a=1979-05-4",
+    [["date_mday", "invalid_syntax", "invalid_date_time", 10, 11]],
+  ],
+  [
+    "the highest first digit of a minute awaits its second digit",
+    "a=07:5",
+    [["time_minute", "incomplete_syntax", "invalid_date_time", 5, 6]],
+  ],
+  [
+    "a first digit beyond the range of a minute is invalid",
+    "a=07:6",
+    [["time_minute", "invalid_syntax", "invalid_date_time", 5, 6]],
+  ],
+  [
+    "the highest first digit of a second awaits its second digit",
+    "a=07:32:6",
+    [["time_second", "incomplete_syntax", "invalid_date_time", 8, 9]],
+  ],
+  [
+    "a first digit beyond the range of a second is invalid",
+    "a=07:32:7",
+    [["time_second", "invalid_syntax", "invalid_date_time", 8, 9]],
   ],
   [
     "offset without date",
@@ -1263,6 +1299,58 @@ const issueRecoveryCases = [
     "a=0_x=1",
     [["toml", "invalid_syntax", "missing_newline", 3, 3]],
   ],
+  ...["a=0__7=1", "a=0__7 . b = 1", "a=0__e5=1"].map((source) => [
+    `a zero before a confirmed key with leading separators is not a leading zero: ${source}`,
+    source,
+    [["toml", "invalid_syntax", "missing_newline", 3, 3]],
+  ]),
+  [
+    "a zero between a leading zero and a confirmed key is not a leading zero",
+    "a=0_0__7=1",
+    [
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 2, 3],
+      ["toml", "invalid_syntax", "missing_newline", 5, 5],
+    ],
+  ],
+  [
+    "a zero after an invalid sign suffix is not leading before a confirmed key",
+    "a=-x0_0__7=1",
+    [
+      ["dec_int", "invalid_syntax", "invalid_number", 3, 4],
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 4, 5],
+      ["toml", "invalid_syntax", "missing_newline", 7, 7],
+    ],
+  ],
+  [
+    "a zero before separators and an unconfirmed key is a leading zero",
+    "a=0__7.b",
+    [
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 2, 3],
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 3, 4],
+      ["zero_prefixable_int", "invalid_syntax", "invalid_number", 7, 8],
+    ],
+  ],
+  [
+    "an array element keeps a leading zero before separators and an equals sign",
+    "a=[0__7=1]",
+    [
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 3, 4],
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 4, 5],
+      ["val", "invalid_syntax", "invalid_character", 7, 8],
+      ["array_values", "invalid_syntax", "missing_array_separator", 8, 8],
+    ],
+  ],
+  [
+    "a float in an array keeps a leading zero after an invalid sign suffix",
+    "a=[+?0__7.5=1]",
+    [
+      ["dec_int", "invalid_syntax", "invalid_number", 4, 5],
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 5, 6],
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 6, 7],
+      ["val", "invalid_syntax", "invalid_character", 11, 12],
+      ["array_values", "invalid_syntax", "missing_array_separator", 12, 12],
+    ],
+  ],
   ...["a=1-2.5=3", "a=1-2.5 = 3", "a=1__2.5=3", 'a=1-2."x"=3'].map((source) => [
     `a dotted key after an integer keeps its dots out of the value: ${source}`,
     source,
@@ -1295,6 +1383,40 @@ const issueRecoveryCases = [
     [["unsigned_dec_int", "invalid_syntax", "invalid_number", 3, 4]],
   ],
 
+  [
+    "a missing hour keeps the rest of its time in an array",
+    "a=[1979-05-27T:32, 1]",
+    [["partial_time", "invalid_syntax", "missing_digits", 14, 14]],
+  ],
+  [
+    "a missing hour and minute are separate issues",
+    "a=1979-05-27t:",
+    [
+      ["partial_time", "invalid_syntax", "missing_digits", 13, 13],
+      ["partial_time", "incomplete_syntax", "missing_digits", 14, 14],
+    ],
+  ],
+  [
+    "a missing hour does not turn its minute into a key",
+    "a=1979-05-27T:32=1",
+    [
+      ["partial_time", "invalid_syntax", "missing_digits", 13, 13],
+      ["expression", "invalid_syntax", "invalid_character", 16, 18],
+    ],
+  ],
+  [
+    "a missing time keeps its offset in an inline table",
+    "a={b=1979-05-27TZ, c=1}",
+    [["full_time", "invalid_syntax", "missing_digits", 16, 16]],
+  ],
+  [
+    "a fraction does not continue a missing time",
+    "a=1979-05-27T.5",
+    [
+      ["local_date_time", "invalid_syntax", "missing_digits", 13, 13],
+      ["expression", "invalid_syntax", "invalid_character", 13, 15],
+    ],
+  ],
   [
     "adjacent date delimiter becomes a key",
     "a=1979-05-27T=1",
@@ -1430,6 +1552,20 @@ const issueRecoveryCases = [
         "missing_inline_table_separator",
         20,
         20,
+      ],
+    ],
+  ],
+  [
+    "a control character ends an unclosed quote before the next line",
+    'a={b=1 "\x01\n"y"=2}',
+    [
+      ["inline_table_keyvals", "invalid_syntax", "invalid_character", 7, 9],
+      [
+        "inline_table_keyvals",
+        "invalid_syntax",
+        "missing_inline_table_separator",
+        10,
+        10,
       ],
     ],
   ],

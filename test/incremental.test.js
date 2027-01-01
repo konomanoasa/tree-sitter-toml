@@ -238,6 +238,26 @@ const histories = [
     ],
   },
   {
+    name: "edit after a signed number, then a character behind its leading zeros",
+    initial: "a=[+00_o]",
+    steps: [
+      {
+        byte: 9,
+        deleteBytes: 0,
+        insert: "\n",
+        source: "a=[+00_o]\n",
+        valid: false,
+      },
+      {
+        byte: 7,
+        deleteBytes: 1,
+        insert: "1",
+        source: "a=[+00_1]\n",
+        valid: false,
+      },
+    ],
+  },
+  {
     name: "remove the assignment glued to a number in an inline table",
     initial: ":{t +0a=",
     steps: [
@@ -922,7 +942,7 @@ for (const { name, initial, steps } of histories) {
   });
 }
 
-test("toml: an edit after a finished date-time or junk run reuses the following lines", () => {
+test("toml: an edit near a finished value, junk run, or adjacent key reuses the following lines", () => {
   const lineCount = 40;
   const middle = lineCount / 2;
   const lexedTokenLimit = 100;
@@ -951,6 +971,24 @@ test("toml: an edit after a finished date-time or junk run reuses the following 
       column: Buffer.byteLength("a = 1x?"),
       deleteBytes: 1,
       insert: "x",
+    },
+    ...[
+      { line: "a = 1b = 2", column: 5 },
+      { line: "a = 0__7 = 2", column: 5 },
+      { line: 'a = 1 "b = 2', column: 11 },
+    ].map((edit) => ({ ...edit, row: middle, deleteBytes: 0, insert: "1" })),
+    ...[
+      { line: "a = 1 b = 2", column: 8 },
+      { line: "a = 0__7 = 2", column: 9 },
+      { line: "a = 1x?b = 2", column: 9 },
+    ].map((edit) => ({ ...edit, row: 0, deleteBytes: 1, insert: "" })),
+    { line: "a = 1 'b = 2", row: 0, column: 12, deleteBytes: 0, insert: "'" },
+    {
+      line: 'a = 1 \\"b = 2',
+      row: 0,
+      column: 8,
+      deleteBytes: 0,
+      insert: '\\"',
     },
     { line: "a = 1", row: 0, column: 5, deleteBytes: 0, insert: ' "' },
     { line: "a = 1 # c", row: 0, column: 6, deleteBytes: 0, insert: '" ' },
@@ -987,9 +1025,15 @@ test("toml: long repeated junk and layout are read a bounded number of times", (
     { start: "a=[1 ", unit: Buffer.from("?\r") },
     { start: "a={b=1 ", unit: Buffer.from("?\r") },
     { start: "a=1 ", unit: Buffer.from('\\"x ') },
+    { start: "a={b=1 ", unit: Buffer.from(']\\"x') },
     { start: "a=?", unit: Buffer.from(' b=\\"x\\"') },
     { start: "a={b=?", unit: Buffer.from(' c=\\"x\\"') },
     { start: "a=-,", unit: Buffer.from(".1-=") },
+    { start: "a=", unit: Buffer.from("0__") },
+    { start: "a=", unit: Buffer.from("0_\xff_", "latin1") },
+    { start: "a=[", unit: Buffer.from("-\xff=1", "latin1") },
+    { start: "a", unit: Buffer.from("\xff ", "latin1"), end: "=1" },
+    { start: "a", unit: Buffer.from("\xff ", "latin1"), end: ".b=1" },
     { start: "a=[1,", unit: Buffer.from("\n"), end: "2]" },
     { start: "a={b=1", unit: Buffer.from(" # c\n"), end: ",d=2}" },
   ]) {
@@ -1346,6 +1390,34 @@ const lookaheadByteEdits = [
       Buffer.from("\n"),
     ]),
     issues: [["expression", "invalid_syntax", "invalid_encoding", 6, 9]],
+  },
+  {
+    name: "three-byte character in a key after a date",
+    source: "a=1979-05-27Tkあ=1\n",
+    byte: 16,
+    expected: Buffer.concat([
+      Buffer.from("a=1979-05-27Tk"),
+      Buffer.from([0xe3, 0x81]),
+      Buffer.from("=1\n"),
+    ]),
+    issues: [
+      ["toml", "invalid_syntax", "missing_newline", 12, 12],
+      ["simple_key", "invalid_syntax", "invalid_encoding", 14, 16],
+    ],
+  },
+  {
+    name: "three-byte character after a leading zero",
+    source: "a=+0_あ7\n",
+    byte: 7,
+    expected: Buffer.concat([
+      Buffer.from("a=+0_"),
+      Buffer.from([0xe3, 0x81]),
+      Buffer.from("7\n"),
+    ]),
+    issues: [
+      ["unsigned_dec_int", "invalid_syntax", "invalid_number", 3, 4],
+      ["unsigned_dec_int", "invalid_syntax", "invalid_encoding", 5, 7],
+    ],
   },
 ];
 

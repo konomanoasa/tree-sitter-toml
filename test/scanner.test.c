@@ -28,11 +28,6 @@ static void mock_advance(TSLexer *lexer, bool skip) {
     mock->offset < mock->length ? mock->input[mock->offset] : 0;
 }
 
-static bool mock_is_at_included_range_start(const TSLexer *lexer) {
-  (void)lexer;
-  return false;
-}
-
 static void mock_mark_end(TSLexer *lexer) {
   struct MockLexer *mock = (struct MockLexer *)lexer;
   mock->mark = mock->offset;
@@ -52,7 +47,6 @@ init_mock_lexer(struct MockLexer *mock, const int32_t *input, size_t length) {
         .result_symbol = UINT16_MAX,
         .advance = mock_advance,
         .mark_end = mock_mark_end,
-        .is_at_included_range_start = mock_is_at_included_range_start,
         .eof = mock_eof,
       },
     .input = input,
@@ -82,12 +76,11 @@ static void test_lifecycle_and_serialization(void) {
   }
   tree_sitter_toml_external_scanner_deserialize(scanner, NULL, 0);
   scanner->rejected_key = REJECTED_KEY;
-  scanner->word_continuation = true;
   scanner->unclosed_quote = true;
   scanner->arrays = UINT32_C(0x12345678);
   scanner->inline_tables = UINT32_C(0x9abcdef0);
   const unsigned char expected[] =
-    {25, 0x78, 0x56, 0x34, 0x12, 0xf0, 0xde, 0xbc, 0x9a};
+    {9, 0x78, 0x56, 0x34, 0x12, 0xf0, 0xde, 0xbc, 0x9a};
   assert(
     tree_sitter_toml_external_scanner_serialize(scanner, buffer) ==
     sizeof(expected)
@@ -95,7 +88,6 @@ static void test_lifecycle_and_serialization(void) {
   assert(memcmp(buffer, expected, sizeof(expected)) == 0);
   tree_sitter_toml_external_scanner_deserialize(scanner, NULL, 0);
   assert(scanner->rejected_key == NO_REJECTED_KEY);
-  assert(!scanner->word_continuation);
   assert(!scanner->unclosed_quote);
   assert(scanner->arrays == 0);
   assert(scanner->inline_tables == 0);
@@ -105,7 +97,6 @@ static void test_lifecycle_and_serialization(void) {
     sizeof(expected)
   );
   assert(scanner->rejected_key == REJECTED_KEY);
-  assert(scanner->word_continuation);
   assert(scanner->unclosed_quote);
   assert(scanner->arrays == UINT32_C(0x12345678));
   assert(scanner->inline_tables == UINT32_C(0x9abcdef0));
@@ -302,19 +293,21 @@ static void test_array_table_requires_an_adjacent_second_bracket(void) {
   };
   const int32_t input[] = {' ', '[', 'x'};
   struct MockLexer mock;
-  for (size_t gap = 0; gap <= 1; ++gap) {
-    init_mock_lexer(&mock, input + (1 - gap), 2 + gap);
-    assert(tree_sitter_toml_external_scanner_scan(
-      &(struct Scanner){0},
-      &mock.lexer,
-      valid
-    ));
-    assert(
-      mock.lexer.result_symbol ==
-      (gap ? INVALID_MISSING_KEY : ARRAY_TABLE_SECOND_OPEN)
-    );
-    assert(mock.mark == 1);
-  }
+  init_mock_lexer(&mock, input, COUNT(input));
+  assert(!tree_sitter_toml_external_scanner_scan(
+    &(struct Scanner){0},
+    &mock.lexer,
+    valid
+  ));
+  assert(mock.offset == 0);
+  init_mock_lexer(&mock, input + 1, COUNT(input) - 1);
+  assert(tree_sitter_toml_external_scanner_scan(
+    &(struct Scanner){0},
+    &mock.lexer,
+    valid
+  ));
+  assert(mock.lexer.result_symbol == ARRAY_TABLE_SECOND_OPEN);
+  assert(mock.mark == 1);
 }
 
 static void test_missing_value_distinguishes_eof_from_line_boundary(void) {
@@ -548,9 +541,16 @@ assert_rejected_chain_is_linear(const int32_t *segment, size_t size) {
     mock.offset = position;
     mock.lexer.lookahead = input[position];
     mock.advances = 0;
-    assert(
-      tree_sitter_toml_external_scanner_scan(&scanner, &mock.lexer, marker)
-    );
+    if (!tree_sitter_toml_external_scanner_scan(
+          &scanner,
+          &mock.lexer,
+          marker
+        )) {
+      assert(input[position] == ' ');
+      advances += mock.advances;
+      position++;
+      continue;
+    }
     assert(
       mock.lexer.result_symbol == UNEXPECTED_CHARACTER_START ||
       mock.lexer.result_symbol == UNEXPECTED_CHARACTER_CONTINUATION
