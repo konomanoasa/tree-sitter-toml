@@ -6,6 +6,7 @@
 [![pkg.go.dev](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fpkg.go.dev%2Fv1%2Fmodule%2Fgithub.com%2Fkonomanoasa%2Ftree-sitter-toml&query=%24.version&label=pkg.go.dev&color=ea7233)](https://pkg.go.dev/github.com/konomanoasa/tree-sitter-toml/bindings/go)
 [![PyPI](https://img.shields.io/pypi/v/konomanoasa-tree-sitter-toml?color=ea7233)](https://pypi.org/project/konomanoasa-tree-sitter-toml/)
 [![Swift Package Index](https://img.shields.io/github/v/tag/konomanoasa/tree-sitter-toml?sort=semver&label=swift%20package%20index&color=ea7233)](https://swiftpackageindex.com/konomanoasa/tree-sitter-toml)
+[![Wasm](https://img.shields.io/github/v/release/konomanoasa/tree-sitter-toml?label=wasm&color=ea7233)](https://github.com/konomanoasa/tree-sitter-toml/releases/latest)
 
 [Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for
 Tom's Obvious Minimal Language 1.1.0.
