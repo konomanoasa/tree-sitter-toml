@@ -1,5 +1,5 @@
 NAME := tree-sitter-toml
-VERSION := 0.15.1
+VERSION := 0.15.2
 DESCRIPTION := Tree-sitter grammar for TOML.
 HOMEPAGE_URL := https://github.com/konomanoasa/tree-sitter-toml
 
